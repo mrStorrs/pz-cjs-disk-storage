@@ -79,9 +79,35 @@ function D.hidden(kind)
     return hiddenTypes[kind]
 end
 
+function D.hiddenCarried(player,item)
+    return item:isFavorite() or player:getWornItems():contains(item) or player:isAttachedItem(item) or D.hidden(item:getFullType())
+end
+
+function D.carriedItems(player)
+    local queue={{container=player:getInventory(),name="Inventory"}}
+    local ci,index,previous=1,0,nil
+    return function()
+        local source=queue[ci]
+        if not source then return nil,nil,true end
+        local items=source.container:getItems()
+        -- Depositing removes the current item and shifts the next one into its index.
+        if previous and index<items:size() and items:get(index)==previous then index=index+1 end
+        previous=nil
+        if index>=items:size() then ci,index=ci+1,0 return end
+        local item=items:get(index)
+        previous=item
+        if instanceof(item,"InventoryContainer") then
+            queue[#queue+1]={container=item:getInventory(),name=item:getDisplayName()}
+        end
+        if not D.hiddenCarried(player,item) then return item,source.name end
+    end
+end
+
+D.fullMessage="Disk is full."
+
 function D.deposit(player, disk, item)
     local kind = item:getFullType()
-    if D.hidden(kind) or kind == D.type or D.capacity[kind] or instanceof(item,"Food") or instanceof(item,"AnimalInventoryItem") then
+    if D.hiddenCarried(player,item) or kind == D.type or D.capacity[kind] or instanceof(item,"Food") or instanceof(item,"AnimalInventoryItem") then
         return "This item cannot be stored on disk."
     end
     if instanceof(item,"InventoryContainer") and not item:getInventory():isEmpty() then
@@ -89,9 +115,9 @@ function D.deposit(player, disk, item)
     end
     local inv = item:getContainer()
     if not inv or item:getOutermostContainer() ~= player:getInventory() or
-        player:isEquipped(item) or player:isAttachedItem(item) or item:isFavorite() then return "Unequip or unfavorite the item first." end
+        player:isEquipped(item) then return "Unequip the item first." end
     local weight = math.floor(item:getUnequippedWeight() * 1000000 + 0.5)
-    if weight < 0 or L.fit(disk, weight, 1) < 1 then return "Disk is full." end
+    if weight < 0 or L.fit(disk, weight, 1) < 1 then return D.fullMessage end
     local bulk = instanceof(item,"ComboItem") and not instanceof(item,"DrainableComboItem") and not item:hasModData()
     local ok, key = pcall(cjsDiskEncode, item, bulk)
     if not ok or not key then return "Cannot preserve this item on disk." end

@@ -352,6 +352,32 @@ function Panel:deposit(all,entry)
     else self:refresh() end
 end
 
+function Panel:depositAll()
+    if self.job or not self:ready() then return end
+    local slot=self.slot
+    local id=D.slots(self.drive)[slot]
+    local disk=id and D.disk(id)
+    if not disk then self.message="Insert a destination disk first." return end
+    local read=D.carriedItems(self.player)
+    local total,noRoom=0,0
+    self.job=function()
+        if D.slots(self.drive)[slot]~=id then return true,"Transfer stopped: destination disk removed." end
+        local done
+        for i=1,16 do
+            local item,_,finished=read()
+            if finished then done=true break end
+            if item then
+                local err=D.deposit(self.player,disk,item)
+                if not err then total=total+1
+                elseif err==D.fullMessage then noRoom=noRoom+1 end
+            end
+        end
+        local message=string.format("%d carried items deposited into slot %d.",total,slot)
+        if done and noRoom>0 then message=message..string.format(" %d did not fit.",noRoom) end
+        return done,message
+    end
+end
+
 local function layout(p)
     local w,h,player=p.width,p.height,p.player
     local quantity=p.quantity and p.quantity:getInternalText() or "1"
@@ -406,7 +432,7 @@ local function layout(p)
         return pos,line
     end
     local actions={
-        {"Deposit / insert",function(s) s:deposit(false) end},
+        {"Deposit / insert",function(s) s:deposit(false) end},{"Transfer all",Panel.depositAll},
         {"Next slot",Panel.cycle},{"Eject",Panel.eject},{"Quantity"},
         {"Withdraw",function(s) s:withdraw() end},{"Transfer",Panel.openTransfer},
         {"Crafting",function(s)
@@ -422,9 +448,9 @@ local function layout(p)
         actions={{"Actions",function(_,b)
             local menu=ISContextMenu.get(player:getPlayerNum(),b:getAbsoluteX(),b:getAbsoluteY())
             for _,action in ipairs(full) do
-                if action[2] and action[2]~=Panel.openTransfer then menu:addOption(action[1],p,action[2]) end
+                if action[2] and action[2]~=Panel.openTransfer and action[2]~=Panel.depositAll then menu:addOption(action[1],p,action[2]) end
             end
-        end}, {"Quantity"},{"Withdraw",function(s) s:withdraw() end},{"Transfer",Panel.openTransfer}}
+        end}, {"Transfer all",Panel.depositAll},{"Quantity"},{"Withdraw",function(s) s:withdraw() end},{"Transfer",Panel.openTransfer}}
         x,line=16,0
         for _,action in ipairs(actions) do
             action.width=widthFor(action[1])

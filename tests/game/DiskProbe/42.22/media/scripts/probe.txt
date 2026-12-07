@@ -23,3 +23,13 @@ module DiskProbe
         }
     }
 }
+
+module TransmogDE
+{
+    item DiskProbeCosmetic
+    {
+        ItemType = base:normal,
+        Weight = 0.01,
+        Icon = Nails,
+    }
+}

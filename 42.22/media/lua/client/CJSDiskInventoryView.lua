@@ -89,24 +89,12 @@ function View:createChildren()
 end
 
 local function carried(player)
-    local queue={{container=player:getInventory(),name="Inventory"}}
-    local worn=player:getWornItems()
-    local ci,index=1,0
+    local read=D.carriedItems(player)
     return function()
-        local source=queue[ci]
-        if not source then return nil,true end
-        local items=source.container:getItems()
-        if index>=items:size() then ci,index=ci+1,0 return end
-        local item=items:get(index)
-        index=index+1
-        local name=item:getDisplayName()
-        if instanceof(item,"InventoryContainer") then
-            queue[#queue+1]={container=item:getInventory(),name=name}
-        end
-        if item:isFavorite() or worn:contains(item) or D.hidden(item:getFullType()) then return end
-        local equipped=player:isEquipped(item) or player:isAttachedItem(item)
-        return {item=item,name=name,kind=item:getFullType(),texture=item:getTex(),count=1,
-            weight=item:getUnequippedWeight(),source=equipped and "Equipped" or source.name}
+        local item,source,done=read()
+        if not item then return nil,done end
+        return {item=item,name=item:getDisplayName(),kind=item:getFullType(),texture=item:getTex(),count=1,
+            weight=item:getUnequippedWeight(),source=player:isEquipped(item) and "Equipped" or source}
     end
 end
 

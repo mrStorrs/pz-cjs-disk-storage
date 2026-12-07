@@ -104,6 +104,11 @@ Events.OnGameBoot.Add(function()
                     p:setPrimaryHandItem(cart)
                     local needle=assert(cart:getInventory():AddItem("Base.Needle"))
                     local nail=assert(bag:getInventory():AddItem("Base.Nails"))
+                    local attached=assert(inv:AddItem("Base.Hammer"))
+                    p:setAttachedItem("Wrench Right",attached)
+                    assert(p:isAttachedItem(attached))
+                    local keyItem=assert(bag:getInventory():AddItem("Base.CarKey"))
+                    local cosmetic=assert(inv:AddItem("TransmogDE.DiskProbeCosmetic"))
                     local favorite=assert(bag:getInventory():AddItem("Base.Needle"))
                     ui.leftDirty=false
                     ISInventoryPaneContextMenu.onFavorite({favorite},nil,true)
@@ -116,6 +121,7 @@ Events.OnGameBoot.Add(function()
                         for _,item in ipairs(e.members) do seen[item]=e.source end
                     end
                     assert(seen[cart]=="Equipped" and not seen[bag] and not seen[favorite])
+                    assert(not seen[attached] and not seen[keyItem] and not seen[cosmetic])
                     assert(seen[nail] and seen[needle]==cart:getDisplayName())
                     ui.left.search:setText("Base.Needle")
                     ui.left:reload()
@@ -140,6 +146,29 @@ Events.OnGameBoot.Add(function()
                     assert(cart:getInventory():getItemCountRecurse("Base.Needle")==0)
                     assert(not cart:getInventory():contains(needle))
                     assert(bag:getInventory():contains(favorite))
+                    local transferAll
+                    for _,child in pairs(ui:getChildren()) do
+                        if child.title=="Transfer all" then transferAll=child break end
+                    end
+                    assert(transferAll and transferAll:isVisible())
+                    for i=1,24 do cart:getInventory():AddItem("Base.Nails") end
+                    ui.slotButtons[2].onclick(ui,ui.slotButtons[2])
+                    transferAll.onclick(ui,transferAll)
+                    while ui.job do ui:prerender() end
+                    assert(ui.message:find("did not fit",1,true))
+                    assert(cart:getInventory():getItemCountRecurse("Base.Nails")==24)
+                    ui.slotButtons[1].onclick(ui,ui.slotButtons[1])
+                    local dest=D.disk(slots[1])
+                    local nailKey=cjsDiskEncode(nail,true)
+                    local before=dest.rows[nailKey] and dest.rows[nailKey].count or 0
+                    transferAll.onclick(ui,transferAll)
+                    while ui.job do ui:prerender() end
+                    assert(dest.rows[nailKey].count>=before+25)
+                    assert(not bag:getInventory():contains(nail) and cart:getInventory():getItemCountRecurse("Base.Nails")==0)
+                    assert(bag:getInventory():contains(favorite) and bag:getInventory():contains(keyItem))
+                    assert(inv:contains(cosmetic) and p:isAttachedItem(attached) and inv:contains(attached))
+                    assert(p:getWornItems():contains(bag) and p:getPrimaryHandItem()==cart)
+                    print("DISKPROBE transfer all preserved hidden items and deposited nested supplies")
                     for i=1,4 do
                         local wire=inv:AddItem("Base.ElectricWire")
                         wire:getModData().wireNumber=i
