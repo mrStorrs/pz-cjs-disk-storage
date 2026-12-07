@@ -83,18 +83,36 @@ Events.OnGameBoot.Add(function()
                     p:setPrimaryHandItem(cart)
                     local needle=assert(cart:getInventory():AddItem("Base.Needle"))
                     local nail=assert(bag:getInventory():AddItem("Base.Nails"))
+                    for i=1,32 do cart:getInventory():AddItem("Base.Needle") end
                     ui.left:reload()
                     while ui.left.pending do ui.left:step() end
                     local seen={}
-                    for _,e in ipairs(ui.left.results) do seen[e.item]=e.source end
+                    for _,e in ipairs(ui.left.results) do
+                        for _,item in ipairs(e.members) do seen[item]=e.source end
+                    end
                     assert(seen[cart]=="Equipped" and seen[bag]=="Equipped")
-                    assert(seen[nail]==bag:getDisplayName() and seen[needle]==cart:getDisplayName())
+                    assert(seen[nail] and seen[needle]==cart:getDisplayName())
                     ui.left.search:setText("Base.Needle")
                     ui.left:reload()
                     while ui.left.pending do ui.left:step() end
-                    assert(#ui.left.results==1 and ui.left.results[1].item==needle)
+                    assert(#ui.left.results==1 and ui.left.results[1].count==33)
+                    ui.left.itemPool[1]:onRightMouseUp()
+                    local menu=getPlayerContextMenu(0)
+                    local option=assert(menu:getOptionFromName("Deposit 1"))
+                    assert(menu:getOptionFromName("Deposit all (33)"))
+                    option.onSelect(option.target,option.param1,option.param2)
+                    menu:setVisible(false)
+                    assert(cart:getInventory():getItemCountRecurse("Base.Needle")==32)
+                    while ui.left.pending do ui.left:step() end
+                    local shift=isShiftKeyDown
+                    isShiftKeyDown=function() return true end
                     ui.left.itemPool[1]:onMouseDown()
-                    ui:deposit()
+                    isShiftKeyDown=shift
+                    while ui.job do
+                        local done=ui.job()
+                        if done then ui.job=nil ui:refresh() end
+                    end
+                    assert(cart:getInventory():getItemCountRecurse("Base.Needle")==0)
                     assert(not cart:getInventory():contains(needle))
                     local synthetic=D.disk(slots[1])
                     for i=1,20000 do
@@ -131,7 +149,12 @@ Events.OnGameBoot.Add(function()
                     ui:refresh()
                     ui.right:step()
                     assert(#ui.right.results==1 and ui.right.results[1].key==bulkKey)
+                    ui.right.itemPool[1]:onRightMouseUp()
+                    local stale=assert(getPlayerContextMenu(0):getOptionFromName("Withdraw 1"))
+                    getPlayerContextMenu(0):setVisible(false)
                     ui:close()
+                    stale.onSelect(stale.target,stale.param1,stale.param2,stale.param3)
+                    assert(not ui.job,"closed panel accepted a withdrawal")
                     local recipe=assert(getScriptManager():getCraftRecipe("CJSDigital.MakeDisk256"))
                     for _,step in ipairs({{256,2},{1024,4},{4096,6},{16384,8}}) do
                         local r=assert(getScriptManager():getCraftRecipe("CJSDigital.MakeDisk"..step[1]))

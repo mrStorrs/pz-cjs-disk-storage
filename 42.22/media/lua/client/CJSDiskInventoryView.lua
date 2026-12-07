@@ -33,34 +33,56 @@ function Row:render()
     if self.view.selected == e then self:drawRect(0,0,w,self.height,0.85,0.15,0.33,0.36)
     elseif self:isMouseOver() then self:drawRect(0,0,w,self.height,0.65,0.18,0.22,0.24) end
     if e.texture then self:drawTextureScaledAspect(e.texture,5,5,27,27,1,1,1,1) end
-    self:drawText(self.title,39,1,0.94,0.95,0.94,1,UIFont.Small)
-    self:drawText(self.detail,39,19,0.65,0.73,0.74,1,UIFont.Small)
-    self:drawTextRight(e.amount,w-5,3,0.82,0.91,0.88,1,UIFont.Small)
+    local y=math.floor((self.height-self.view.fontHeight)/2)
+    self:drawText(self.title,42,y,0.94,0.95,0.94,1,UIFont.Small)
+    self:drawTextRight(e.amount,w-8,y,0.82,0.91,0.88,1,UIFont.Small)
 end
 
 function Row:onMouseDown()
     self.view.selected = self.entry
+    if isShiftKeyDown() then self:transferStack() end
+    return true
+end
+
+function Row:transferStack()
+    local v=self.view
+    if v.isCarried then v.panel:deposit(true,self.entry)
+    else v.panel:transfer(false,self.entry.count,self.entry) end
+end
+
+function Row:onRightMouseUp()
+    local v,e=self.view,self.entry
+    v.selected=e
+    local menu=ISContextMenu.get(v.panel.player:getPlayerNum(),getMouseX(),getMouseY())
+    if v.isCarried then
+        local verb=D.capacity[e.kind] and "Insert" or "Deposit"
+        menu:addOption(verb.." 1",v.panel,v.panel.deposit,false,e)
+        menu:addOption(verb.." all ("..e.count..")",v.panel,v.panel.deposit,true,e)
+    else
+        menu:addOption("Withdraw 1",v.panel,v.panel.transfer,false,1,e)
+        menu:addOption("Withdraw all ("..e.count..")",v.panel,v.panel.transfer,false,e.count,e)
+    end
     return true
 end
 
 function Row:onMouseDoubleClick()
+    if isShiftKeyDown() then return true end
     self.view.selected=self.entry
     if self.view.isCarried then self.view.panel:deposit() else self.view.panel:transfer(false) end
     return true
 end
 
 function View:createChildren()
-    self.itemHeight,self.padding = 39,1
+    self.fontHeight=getTextManager():getFontHeight(UIFont.Small)
+    self.itemHeight,self.padding = math.max(36,self.fontHeight+14),3
     self.onCreateItem = function()
-        local row = Row:new(0,0,self.width-16,39)
+        local row = Row:new(0,0,self.width-20,self.itemHeight)
         row.view,row.background,row.border = self,false,false
         return row
     end
     self.onUpdateItem = function(row,e)
         row.entry = e
-        row.title = clipped(e.name,row.width-46-getTextManager():MeasureStringX(UIFont.Small,e.amount))
-        local category = e.category~="" and (" / "..e.category) or ""
-        row.detail = clipped(e.source..category.." / "..string.format("%.3g",e.weight),row.width-47)
+        row.title = clipped(e.name,row.width-54-getTextManager():MeasureStringX(UIFont.Small,e.amount))
     end
     NIVirtualScrollView.createChildren(self)
 end
@@ -143,6 +165,7 @@ end
 function View:reload()
     self.selected=nil
     self.byDisk={}
+    self.groups={}
     self.heap,self.results,self.preview,self.sequence={},{},{},0
     self.read=self.isCarried and carried(self.panel.player) or stored(self.panel)
     self.filter=string.lower(self.search:getInternalText())
@@ -163,14 +186,30 @@ function View:step()
                 if matches then
                     self.sequence=self.sequence+1
                     e.texture,e.sequence=e.texture or meta.texture,self.sequence
-                    e.amount=self.isCarried and "" or tostring(e.count)
+                    e.amount=tostring(e.count)
+                    local group
+                    if self.isCarried then
+                        local names=self.groups[e.kind] or {}
+                        self.groups[e.kind]=names
+                        group=names[e.name]
+                        if group then
+                            group.members[#group.members+1]=e.item
+                            group.count=#group.members
+                            group.amount=tostring(group.count)
+                        else
+                            names[e.name]=e
+                            e.members={e.item}
+                        end
+                    end
                     if e.disk then
                         local entries=self.byDisk[e.disk] or {}
                         self.byDisk[e.disk]=entries
                         entries[e.key]=e
                     end
-                    push(self,e)
-                    if #self.preview<self.poolSize then self.preview[#self.preview+1]=e end
+                    if not group then
+                        push(self,e)
+                        if #self.preview<self.poolSize then self.preview[#self.preview+1]=e end
+                    end
                 end
             end
         elseif #self.heap>0 then

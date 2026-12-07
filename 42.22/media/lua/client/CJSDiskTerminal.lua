@@ -1,17 +1,31 @@
 require "CJSDiskDrive"
 require "ISUI/ISPanel"
 require "CJSDiskInventoryView"
-require "ISUI/ISComboBox"
-require "ISUI/ISButton"
+require "ISUI/ISContextMenu"
+require "neatui_framework/ui/ni_squarebutton"
 require "ISUI/ISTextEntryBox"
 local D, L = CJSDiskDrive, CJSDiskLedger
 local Panel = ISPanel:derive("CJSDiskTerminal")
 local active
 
+local TextButton=NI_SquareButton:derive("CJSDiskTextButton")
+
+function TextButton:render()
+    NI_SquareButton.render(self)
+    self:drawTextCentre(self.title,self.width/2,(self.height-getTextManager():getFontHeight(UIFont.Small))/2,0.95,0.97,0.96,1,UIFont.Small)
+end
+
+local function widthFor(label)
+    return getTextManager():MeasureStringX(UIFont.Small,label)+24
+end
+
 local function button(panel,x,y,w,label,fn)
-    local b = ISButton:new(x,y,w,25,label,panel,fn)
+    local b=TextButton:new(x,y,panel.controlH,nil,panel,fn)
     b:initialise()
+    b:setWidth(w)
+    b:setTitle(label)
     panel:addChild(b)
+    return b
 end
 
 function Panel:close()
@@ -20,6 +34,7 @@ function Panel:close()
 end
 
 function Panel:ready()
+    if active~=self then return false end
     if D.near(self.player,self.drive) then return true end
     self:close()
     return false
@@ -61,13 +76,14 @@ function Panel:prerender()
         if self.right.pending then self.right:step() end
     end
     local mid=math.floor(self.width/2)
+    self:drawRect(1,1,self.width-2,self.headingY-12,0.8,0.10,0.15,0.16)
     self:drawText("Disk drive terminal",16,10,0.93,0.96,0.96,1,UIFont.Medium)
-    self:drawTextRight(self.label,self.width-104,14,0.7,0.83,0.83,1,UIFont.Small)
-    self:drawRect(12,42,self.width-24,1,0.7,0.34,0.47,0.48)
-    self:drawRect(mid,51,1,self.height-110,0.6,0.34,0.47,0.48)
-    self:drawText("Carried inventory",16,53,0.89,0.92,0.93,1,UIFont.Medium)
-    self:drawText("Disk storage",mid+14,53,0.89,0.92,0.93,1,UIFont.Medium)
-    self:drawText(self.message,16,self.height-29,0.75,0.87,0.86,1,UIFont.Small)
+    self:drawTextRight(self.label,self.labelRight,self.labelY,0.7,0.83,0.83,1,UIFont.Small)
+    self:drawRect(12,self.headingY-10,self.width-24,1,0.7,0.34,0.47,0.48)
+    self:drawRect(mid,self.headingY,1,self.footerY-self.headingY-12,0.6,0.34,0.47,0.48)
+    self:drawText("Carried inventory",16,self.headingY,0.89,0.92,0.93,1,UIFont.Medium)
+    self:drawText("Disk storage",mid+14,self.headingY,0.89,0.92,0.93,1,UIFont.Medium)
+    self:drawText(self.message,16,self.height-getTextManager():getFontHeight(UIFont.Small)-9,0.75,0.87,0.86,1,UIFont.Small)
 end
 
 function Panel:cycle()
@@ -82,12 +98,13 @@ function Panel:eject()
     self:refresh()
 end
 
-function Panel:transfer(move)
+function Panel:transfer(move,quantity,source)
     if self.job or not self:ready() then return end
-    local entry = self.right.selected
-    local n = tonumber(self.quantity:getInternalText())
+    local entry = source or self.right.selected
+    local n = quantity or tonumber(self.quantity:getInternalText())
     if not entry or not n or n < 1 or n ~= math.floor(n) then return end
     local target = D.disk(D.slots(self.drive)[self.slot])
+    if D.disk(D.slots(self.drive)[entry.index])~=entry.disk or not entry.disk.rows[entry.key] then return end
     if move and target == entry.disk then self.message = "Select a different target slot." return end
     if move then
         local count = L.move(entry.disk,target,entry.key,n)
@@ -96,6 +113,7 @@ function Panel:transfer(move)
     else
         local total = 0
         self.job = function()
+            if D.disk(D.slots(self.drive)[entry.index])~=entry.disk then return true,"Source disk removed." end
             local wanted = math.min(16,n-total)
             local amount = D.withdraw(self.player,entry.disk,entry.key,wanted)
             total = total+amount
@@ -105,89 +123,154 @@ function Panel:transfer(move)
 end
 
 local orders={"lower","category","weight","count"}
+local sortNames={"Name","Category","Weight","Count"}
 
 local function addPane(p,x,w,isCarried)
-    local view=CJSDiskInventoryView:new(x,118,w,p.height-213)
+    local view=CJSDiskInventoryView:new(x,p.listY,w,p.footerY-p.listY-12)
     view.panel,view.isCarried,view.order=p,isCarried,"lower"
-    local search=ISTextEntryBox:new("",x,82,w-155,28)
+    local compact=w<widthFor("Search inventory")+widthFor("Category")+widthFor("Desc")+40
+    local directionW=compact and 0 or widthFor("Desc")
+    local sortW=widthFor("Category")+16
+    local search=ISTextEntryBox:new("",x,p.searchY,w-sortW-directionW-16,p.controlH)
     search:initialise()
     search:setPlaceholderText(isCarried and "Search carried items" or "Search disk storage")
     p:addChild(search)
     view.search=search
     search.onTextChange=function() view:reload() end
-    local sort=ISComboBox:new(x+w-149,82,96,28,view,function(v,combo)
-        v.order=orders[combo.selected]
-        v:reload()
+    local function setOrder(b,index)
+        view.order=orders[index]
+        b:setTitle(sortNames[index])
+        view:reload()
+    end
+    button(p,x+w-directionW-sortW-8,p.searchY,sortW,"Name",function(_,b)
+        local menu=ISContextMenu.get(p.player:getPlayerNum(),b:getAbsoluteX(),b:getAbsoluteY()+b.height)
+        for index,name in ipairs(sortNames) do
+            if not isCarried or index<4 then menu:addOption(name,b,setOrder,index) end
+        end
+        if compact then menu:addOption(view.descending and "Sort ascending" or "Sort descending",view,function(v) v.descending=not v.descending v:reload() end) end
     end)
-    sort:initialise()
-    for _,name in ipairs({"Name","Category","Weight"}) do sort:addOption(name) end
-    if not isCarried then sort:addOption("Count") end
-    p:addChild(sort)
-    button(p,x+w-49,83,49,"Asc",function(_,b)
+    if not compact then button(p,x+w-directionW,p.searchY,directionW,"Asc",function(_,b)
         view.descending=not view.descending
         b:setTitle(view.descending and "Desc" or "Asc")
         view:reload()
     end)
+    end
     view:initialise()
     p:addChild(view)
     return view
 end
 
-function Panel:deposit()
-    local p=self
-    if p.job or not p:ready() or not p.left.selected then return end
-    local item=p.left.selected.item
-    if D.capacity[item:getFullType()] then
-        p.message=D.insert(p.player,p.drive,item) or "Disk inserted."
-    else
-        local disk=D.disk(D.slots(p.drive)[p.slot])
-        if not disk then p.message="Insert a disk first." return end
-        local err,key=D.deposit(p.player,disk,item)
-        p.message=err or "Item deposited."
-        if key then
-            p.right:updateCount(disk,key)
-            p.leftDirty=true
-            p:updateLabel()
+function Panel:deposit(all,entry)
+    entry=entry or self.left.selected
+    if self.job or not self:ready() or not entry then return end
+    if all and self.left.read then self.message="Still counting carried items." return end
+    local disk=D.disk(D.slots(self.drive)[self.slot])
+    local inserting=D.capacity[entry.kind]
+    if not inserting and not disk then self.message="Insert a disk first." return end
+    local index,total,lastError,lastKey=1,0,nil
+    local function batch()
+        if not inserting and D.disk(D.slots(self.drive)[self.slot])~=disk then return true,"Destination disk removed." end
+        for i=1,16 do
+            local item=entry.members[index]
+            if not item then break end
+            index=index+1
+            local err
+            if inserting then err=D.insert(self.player,self.drive,item)
+            else err,lastKey=D.deposit(self.player,disk,item) end
+            if err then lastError=err else total=total+1 end
+            if total>0 and not all then break end
+            if inserting and #D.slots(self.drive)>=8 then break end
         end
-        return
+        local done=index>#entry.members or (total>0 and not all) or (inserting and #D.slots(self.drive)>=8)
+        return done,string.format("%d %s.",total,inserting and "inserted" or "deposited")..(lastError and (" "..lastError) or "")
     end
-    p:refresh()
+    local done,message=batch()
+    self.message=message
+    if not done then self.job=batch
+    elseif total==1 and lastKey and not all then
+        self.right:updateCount(disk,lastKey)
+        self.left:reload()
+        self:updateLabel()
+    else self:refresh() end
 end
 
 function D.open(player,drive)
     if not D.near(player,drive) then return end
     if active then active:close() end
     local sw,sh=getCore():getScreenWidth(),getCore():getScreenHeight()
-    local w,h=math.min(1480,sw-32),math.min(980,sh-48)
+    local w,h=sw-32,sh-48
     local p=Panel:new(math.floor((sw-w)/2),math.floor((sh-h)/2),w,h)
     p.player,p.drive,p.slot=player,drive,1
-    p.message="Select a carried item to deposit or a stored item to withdraw."
+    p.message="Right-click for quantities. Shift-click to transfer a stack."
     p:initialise()
     p.moveWithMouse=true
     p.backgroundColor={r=0.065,g=0.084,b=0.093,a=1}
+    local tm=getTextManager()
+    local small,medium=tm:getFontHeight(UIFont.Small),tm:getFontHeight(UIFont.Medium)
+    p.controlH=math.max(32,small+12)
+    p.headingY=math.max(medium,p.controlH)+23
+    p.labelRight=w-widthFor("Close")-30
+    p.labelY=14
+    if p.labelRight-widthFor("Slot 8 of 8     16384.000 / 16384 weight")<tm:MeasureStringX(UIFont.Medium,"Disk drive terminal")+24 then
+        p.labelRight,p.labelY=w-16,p.headingY-4
+        p.headingY=p.headingY+small+8
+    end
+    p.searchY=p.headingY+medium+10
+    p.listY=p.searchY+p.controlH+12
+    local gap=8
+    local x,line=16,0
+    local function place(width)
+        if x+width>w-16 then x,line=16,line+1 end
+        local pos=x
+        x=x+width+gap
+        return pos,line
+    end
+    local actions={
+        {"Deposit / insert",function(s) s:deposit(false) end},
+        {"Next slot",Panel.cycle},{"Eject",Panel.eject},{"Quantity"},
+        {"Withdraw",function(s) s:transfer(false) end},{"Move to slot",function(s) s:transfer(true) end},
+        {"Recipes",function(s) if s:ready() then ISEntityUI.OpenHandcraftWindow(s.player,nil,"*",false) end end},
+        {"Stage recipe",function(s)
+            if not s.job and s:ready() then
+                local job,err=D.craftJob(s.player,s.drive)
+                s.job,s.message=job,err or "Finding recipe ingredients..."
+            end
+        end}
+    }
+    for _,action in ipairs(actions) do
+        action.width=widthFor(action[1])
+        action.x,action.line=place(action.width)
+    end
+    if line>0 and h-small-22-(line+1)*(p.controlH+gap)-p.listY<4*(small+16) then
+        local full=actions
+        actions={{"Actions",function(_,b)
+            local menu=ISContextMenu.get(player:getPlayerNum(),b:getAbsoluteX(),b:getAbsoluteY())
+            for _,action in ipairs(full) do
+                if action[2] then menu:addOption(action[1],p,action[2]) end
+            end
+        end}, {"Quantity"},{"Withdraw",function(s) s:transfer(false) end}}
+        x,line=16,0
+        for _,action in ipairs(actions) do
+            action.width=widthFor(action[1])
+            action.x,action.line=place(action.width)
+        end
+    end
+    p.footerY=h-small-22-(line+1)*(p.controlH+gap)
     local mid=math.floor(w/2)
     p.left=addPane(p,16,mid-29,true)
     p.right=addPane(p,mid+14,w-mid-30,false)
-    local y=h-83
-    button(p,16,y,112,"Deposit / insert",Panel.deposit)
-    button(p,134,y,76,"Next slot",Panel.cycle)
-    button(p,216,y,64,"Eject",Panel.eject)
-    p.quantity=ISTextEntryBox:new("1",mid+14,y,52,25)
-    p.quantity:initialise()
-    p:addChild(p.quantity)
-    p.quantity:setOnlyNumbers(true)
-    button(p,mid+72,y,90,"Withdraw",function(s) s:transfer(false) end)
-    button(p,mid+168,y,105,"Move to slot",function(s) s:transfer(true) end)
-    button(p,16,y+28,90,"Recipes",function(s)
-        if s:ready() then ISEntityUI.OpenHandcraftWindow(s.player,nil,"*",false) end
-    end)
-    button(p,112,y+28,110,"Stage recipe",function(s)
-        if not s.job and s:ready() then
-            local job,err=D.craftJob(s.player,s.drive)
-            s.job,s.message=job,err or "Finding recipe ingredients..."
+    for _,action in ipairs(actions) do
+        local y=p.footerY+action.line*(p.controlH+gap)
+        if action[2] then button(p,action.x,y,action.width,action[1],action[2])
+        else
+            p.quantity=ISTextEntryBox:new("1",action.x,y,action.width,p.controlH)
+            p.quantity:initialise()
+            p:addChild(p.quantity)
+            p.quantity:setOnlyNumbers(true)
         end
-    end)
-    button(p,w-84,9,68,"Close",Panel.close)
+    end
+    local closeWidth=widthFor("Close")
+    button(p,w-closeWidth-16,9,closeWidth,"Close",Panel.close)
     active = p
     p:addToUIManager()
     p:refresh()

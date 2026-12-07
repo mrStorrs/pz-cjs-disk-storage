@@ -30,7 +30,7 @@ maps
 {
 }
 LIST
-grep -E '^(version|termsOfServiceVersion|tutorialDone)=' "$(dirname "$live")/options.ini" >"$profile/options.ini"
+grep -E '^(version|termsOfServiceVersion|tutorialDone|fontSize)=' "$(dirname "$live")/options.ini" >"$profile/options.ini"
 printf 'width=1024\nheight=768\nfullScreen=false\nshowSurvivalGuide=false\n' >>"$profile/options.ini"
 cd "$game"
 run_game() {
