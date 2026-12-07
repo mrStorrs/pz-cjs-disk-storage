@@ -1,5 +1,6 @@
 require "CJSDiskDrive"
 require "ISUI/ISPanel"
+require "ISUI/ISResizeWidget"
 require "CJSDiskInventoryView"
 require "ISUI/ISContextMenu"
 require "neatui_framework/ui/ni_squarebutton"
@@ -57,6 +58,10 @@ end
 function Panel:prerender()
     ISPanel.prerender(self)
     if not self:ready() then return end
+    if self.layoutPending and not self.grip.resizing then
+        self.layoutPending=false
+        self:layout()
+    end
     if self.job then
         local done,message,changed=self.job()
         self.message=message
@@ -104,34 +109,58 @@ function Panel:transfer(move,quantity,source)
     local n = quantity or tonumber(self.quantity:getInternalText())
     if not entry or not n or n < 1 or n ~= math.floor(n) then return end
     local target = D.disk(D.slots(self.drive)[self.slot])
-    if D.disk(D.slots(self.drive)[entry.index])~=entry.disk or not entry.disk.rows[entry.key] then return end
-    if move and target == entry.disk then self.message = "Select a different target slot." return end
-    if move then
-        local count = L.move(entry.disk,target,entry.key,n)
-        self.message = string.format("%d items transferred.",count)
-        self:refresh()
-    else
-        local total = 0
-        self.job = function()
-            if D.disk(D.slots(self.drive)[entry.index])~=entry.disk then return true,"Source disk removed." end
-            local wanted = math.min(16,n-total)
-            local amount = D.withdraw(self.player,entry.disk,entry.key,wanted)
-            total = total+amount
-            return total==n or amount<wanted,string.format("%d items withdrawn.",total),entry
+    if self.right.groups[entry.kind]==nil or self.right.groups[entry.kind][entry.name]~=entry then return end
+    local index,total=1,0
+    local touched,multiple
+    local function batch()
+        local budget=16
+        while budget>0 and total<n and index<=#entry.members do
+            local part=entry.members[index]
+            local slots=D.slots(self.drive)
+            if D.disk(slots[part.index])~=part.disk then return true,"Source disk removed." end
+            if move and D.disk(slots[self.slot])~=target then return true,"Destination disk removed." end
+            local row=part.disk.rows[part.key]
+            if not row or (move and part.disk==target) then
+                index=index+1
+                budget=budget-1
+            else
+                local wanted=math.min(n-total,row.count)
+                if not move then wanted=math.min(wanted,budget) end
+                local amount
+                if move then amount=L.move(part.disk,target,part.key,wanted)
+                else amount=D.withdraw(self.player,part.disk,part.key,wanted) end
+                total=total+amount
+                budget=budget-(move and 1 or math.max(1,amount))
+                if amount>0 then
+                    if touched and touched~=part then multiple=true end
+                    touched=part
+                end
+                if move or amount<wanted or not part.disk.rows[part.key] then index=index+1 end
+            end
         end
+        local done=total>=n or index>#entry.members
+        local changed=not move and not multiple and touched or nil
+        return done,string.format("%d items %s.",total,move and "transferred" or "withdrawn"),changed
     end
+    self.job=batch
 end
 
 local orders={"lower","category","weight","count"}
 local sortNames={"Name","Category","Weight","Count"}
 
-local function addPane(p,x,w,isCarried)
-    local view=CJSDiskInventoryView:new(x,p.listY,w,p.footerY-p.listY-12)
-    view.panel,view.isCarried,view.order=p,isCarried,"lower"
+local function addPane(p,x,w,isCarried,existing)
+    local view=existing or CJSDiskInventoryView:new(x,p.listY,w,p.footerY-p.listY-12)
+    view.panel,view.isCarried,view.order=p,isCarried,view.order or "lower"
+    if existing then
+        view:setX(x) view:setY(p.listY)
+        view:setWidth(w) view:setHeight(p.footerY-p.listY-12)
+        view:setConfig(view.itemHeight,view.padding)
+        view:setDataSource(view.dataSource,true)
+    end
     local compact=w<widthFor("Search inventory")+widthFor("Category")+widthFor("Desc")+40
     local directionW=compact and 0 or widthFor("Desc")
     local sortW=widthFor("Category")+16
-    local search=ISTextEntryBox:new("",x,p.searchY,w-sortW-directionW-16,p.controlH)
+    local search=ISTextEntryBox:new(existing and existing.search:getInternalText() or "",x,p.searchY,w-sortW-directionW-16,p.controlH)
     search:initialise()
     search:setPlaceholderText(isCarried and "Search carried items" or "Search disk storage")
     p:addChild(search)
@@ -142,20 +171,22 @@ local function addPane(p,x,w,isCarried)
         b:setTitle(sortNames[index])
         view:reload()
     end
-    button(p,x+w-directionW-sortW-8,p.searchY,sortW,"Name",function(_,b)
+    local sortTitle="Name"
+    for i,order in ipairs(orders) do if view.order==order then sortTitle=sortNames[i] end end
+    button(p,x+w-directionW-sortW-8,p.searchY,sortW,sortTitle,function(_,b)
         local menu=ISContextMenu.get(p.player:getPlayerNum(),b:getAbsoluteX(),b:getAbsoluteY()+b.height)
         for index,name in ipairs(sortNames) do
             if not isCarried or index<4 then menu:addOption(name,b,setOrder,index) end
         end
         if compact then menu:addOption(view.descending and "Sort ascending" or "Sort descending",view,function(v) v.descending=not v.descending v:reload() end) end
     end)
-    if not compact then button(p,x+w-directionW,p.searchY,directionW,"Asc",function(_,b)
+    if not compact then button(p,x+w-directionW,p.searchY,directionW,view.descending and "Desc" or "Asc",function(_,b)
         view.descending=not view.descending
         b:setTitle(view.descending and "Desc" or "Asc")
         view:reload()
     end)
     end
-    view:initialise()
+    if not existing then view:initialise() end
     p:addChild(view)
     return view
 end
@@ -194,17 +225,10 @@ function Panel:deposit(all,entry)
     else self:refresh() end
 end
 
-function D.open(player,drive)
-    if not D.near(player,drive) then return end
-    if active then active:close() end
-    local sw,sh=getCore():getScreenWidth(),getCore():getScreenHeight()
-    local w,h=sw-32,sh-48
-    local p=Panel:new(math.floor((sw-w)/2),math.floor((sh-h)/2),w,h)
-    p.player,p.drive,p.slot=player,drive,1
-    p.message="Right-click for quantities. Shift-click to transfer a stack."
-    p:initialise()
-    p.moveWithMouse=true
-    p.backgroundColor={r=0.065,g=0.084,b=0.093,a=1}
+local function layout(p)
+    local w,h,player=p.width,p.height,p.player
+    local quantity=p.quantity and p.quantity:getInternalText() or "1"
+    p:clearChildren()
     local tm=getTextManager()
     local small,medium=tm:getFontHeight(UIFont.Small),tm:getFontHeight(UIFont.Medium)
     p.controlH=math.max(32,small+12)
@@ -257,13 +281,13 @@ function D.open(player,drive)
     end
     p.footerY=h-small-22-(line+1)*(p.controlH+gap)
     local mid=math.floor(w/2)
-    p.left=addPane(p,16,mid-29,true)
-    p.right=addPane(p,mid+14,w-mid-30,false)
+    p.left=addPane(p,16,mid-29,true,p.left)
+    p.right=addPane(p,mid+14,w-mid-30,false,p.right)
     for _,action in ipairs(actions) do
         local y=p.footerY+action.line*(p.controlH+gap)
         if action[2] then button(p,action.x,y,action.width,action[1],action[2])
         else
-            p.quantity=ISTextEntryBox:new("1",action.x,y,action.width,p.controlH)
+            p.quantity=ISTextEntryBox:new(quantity,action.x,y,action.width,p.controlH)
             p.quantity:initialise()
             p:addChild(p.quantity)
             p.quantity:setOnlyNumbers(true)
@@ -271,6 +295,34 @@ function D.open(player,drive)
     end
     local closeWidth=widthFor("Close")
     button(p,w-closeWidth-16,9,closeWidth,"Close",Panel.close)
+    local grip=ISResizeWidget:new(w-24,h-24,24,24,p,false)
+    grip:initialise()
+    grip.icon=getTexture("media/ui/NeatUI/Resize/ResizeIcon.png")
+    grip.render=function(g) g:drawTextureScaled(g.icon,2,2,20,20,0.85,1,1,1) end
+    grip.resizeFunction=function(panel,width,height)
+        panel:setWidth(math.min(width,getCore():getScreenWidth()-math.max(0,panel:getX())))
+        panel:setHeight(height)
+        panel.layoutPending=true
+    end
+    p:addChild(grip)
+    p.grip=grip
+end
+
+function D.open(player,drive)
+    if not D.near(player,drive) then return end
+    if active then active:close() end
+    local sw,sh=getCore():getScreenWidth(),getCore():getScreenHeight()
+    local w,h=sw-32,sh-48
+    local p=Panel:new(math.floor((sw-w)/2),math.floor((sh-h)/2),w,h)
+    p.player,p.drive,p.slot=player,drive,1
+    p.message="Right-click for quantities. Shift-click to transfer a stack."
+    p:initialise()
+    p.moveWithMouse=true
+    p.backgroundColor={r=0.065,g=0.084,b=0.093,a=0.80}
+    p.minimumWidth=math.min(w,560)
+    p.minimumHeight=math.min(h,410)
+    p.layout=layout
+    layout(p)
     active = p
     p:addToUIManager()
     p:refresh()

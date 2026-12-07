@@ -114,6 +114,63 @@ Events.OnGameBoot.Add(function()
                     end
                     assert(cart:getInventory():getItemCountRecurse("Base.Needle")==0)
                     assert(not cart:getInventory():contains(needle))
+                    for i=1,4 do
+                        local wire=inv:AddItem("Base.ElectricWire")
+                        wire:getModData().wireNumber=i
+                        assert(not D.deposit(p,D.disk(slots[i<=2 and 1 or 3]),wire))
+                    end
+                    ui.right.search:setText("Electrical Wire")
+                    ui.right:reload()
+                    while ui.right.pending do ui.right:step() end
+                    local group=ui.right.results[1]
+                    assert(#ui.right.results==1 and group.count==4 and #group.members==4)
+                    local first=group.members[1]
+                    local extra=first.disk.rows[first.key]
+                    L.add(first.disk,first.key,extra,1)
+                    ui.right:updateCount(first.disk,first.key)
+                    local snapshot=ui.right.results
+                    ui:transfer(false,1,group)
+                    while ui.job do ui:prerender() end
+                    assert(ui.right.results==snapshot and group.count==4)
+                    inv:Remove(assert(inv:getFirstTypeRecurse("Base.ElectricWire")))
+                    local withdraw=D.withdraw
+                    D.withdraw=function(character,disk,key,wanted)
+                        if key==first.key then return 0 end
+                        return withdraw(character,disk,key,wanted)
+                    end
+                    ui:transfer(false,1,group)
+                    while ui.job do ui:prerender() end
+                    D.withdraw=withdraw
+                    local recovered=assert(inv:getFirstTypeRecurse("Base.ElectricWire"))
+                    assert(not D.deposit(p,first.disk,recovered))
+                    ui.right:reload()
+                    while ui.right.pending do ui.right:step() end
+                    group=ui.right.results[1]
+                    assert(group.count==4)
+                    ui.right.selected=group
+                    ui.quantity:setText("4")
+                    local oldWidth=ui.width
+                    ui.grip:resize(-24,-12)
+                    ui:prerender()
+                    assert(ui.width<oldWidth and ui.right.selected==group)
+                    assert(ui.right.search:getInternalText()=="Electrical Wire" and ui.quantity:getInternalText()=="4")
+                    ui:transfer(true,4,group)
+                    while ui.job do ui:prerender() end
+                    while ui.right.pending do ui.right:step() end
+                    assert(ui.right.results[1].count==4 and not D.disk(slots[3]).rows[group.members[4].key])
+                    ui.right.itemPool[1]:transferStack()
+                    while ui.job do ui:prerender() end
+                    local markers={}
+                    for i=1,4 do
+                        local wire=assert(inv:getFirstTypeRecurse("Base.ElectricWire"))
+                        local marker=wire:getModData().wireNumber
+                        assert(marker and not markers[marker])
+                        markers[marker]=true
+                        wire:getContainer():Remove(wire)
+                    end
+                    ui.quantity:setText("1")
+                    ui.right.search:setText("")
+                    print("DISKPROBE grouped four distinct wires across two disks, resized, moved and restored all variants")
                     local synthetic=D.disk(slots[1])
                     for i=1,20000 do
                         L.add(synthetic,"search"..i,{name="Fixture "..i,kind="DiskProbe.Contact",weight=1},1)

@@ -46,6 +46,7 @@ end
 
 function Row:transferStack()
     local v=self.view
+    if v.read then v.panel.message="Still counting the stack." return end
     if v.isCarried then v.panel:deposit(true,self.entry)
     else v.panel:transfer(false,self.entry.count,self.entry) end
 end
@@ -60,7 +61,7 @@ function Row:onRightMouseUp()
         menu:addOption(verb.." all ("..e.count..")",v.panel,v.panel.deposit,true,e)
     else
         menu:addOption("Withdraw 1",v.panel,v.panel.transfer,false,1,e)
-        menu:addOption("Withdraw all ("..e.count..")",v.panel,v.panel.transfer,false,e.count,e)
+        menu:addOption("Withdraw all ("..e.count..")",v.panel,v.panel.transfer,false,e.count,e).notAvailable = v.read~=nil
     end
     return true
 end
@@ -166,6 +167,8 @@ function View:reload()
     self.selected=nil
     self.byDisk={}
     self.groups={}
+    self.countQueue=self.order=="count" and {} or nil
+    self.countIndex=1
     self.heap,self.results,self.preview,self.sequence={},{},{},0
     self.read=self.isCarried and carried(self.panel.player) or stored(self.panel)
     self.filter=string.lower(self.search:getInternalText())
@@ -187,31 +190,33 @@ function View:step()
                     self.sequence=self.sequence+1
                     e.texture,e.sequence=e.texture or meta.texture,self.sequence
                     e.amount=tostring(e.count)
-                    local group
-                    if self.isCarried then
-                        local names=self.groups[e.kind] or {}
-                        self.groups[e.kind]=names
-                        group=names[e.name]
-                        if group then
-                            group.members[#group.members+1]=e.item
-                            group.count=#group.members
-                            group.amount=tostring(group.count)
-                        else
-                            names[e.name]=e
-                            e.members={e.item}
-                        end
+                    local names=self.groups[e.kind] or {}
+                    self.groups[e.kind]=names
+                    local group=names[e.name]
+                    local member=e.item or {disk=e.disk,index=e.index,key=e.key,count=e.count}
+                    if group then
+                        group.members[#group.members+1]=member
+                        group.count=group.count+e.count
+                        group.amount=tostring(group.count)
+                    else
+                        names[e.name]=e
+                        e.members={member}
                     end
                     if e.disk then
                         local entries=self.byDisk[e.disk] or {}
                         self.byDisk[e.disk]=entries
-                        entries[e.key]=e
+                        entries[e.key]={group=group or e,member=member}
                     end
                     if not group then
-                        push(self,e)
+                        if self.countQueue then self.countQueue[#self.countQueue+1]=e else push(self,e) end
                         if #self.preview<self.poolSize then self.preview[#self.preview+1]=e end
                     end
                 end
             end
+        elseif self.countQueue then
+            local group=self.countQueue[self.countIndex]
+            if group then push(self,group) self.countIndex=self.countIndex+1
+            else self.countQueue=nil end
         elseif #self.heap>0 then
             self.results[#self.results+1]=pop(self)
         else
@@ -234,6 +239,9 @@ function View:updateCount(disk,key)
         self:reload()
         return
     end
-    entry.count,entry.amount=row.count,tostring(row.count)
+    local group=entry.group
+    group.count=group.count+row.count-entry.member.count
+    group.amount=tostring(group.count)
+    entry.member.count=row.count
     self:setDataSource(self.results,true)
 end
