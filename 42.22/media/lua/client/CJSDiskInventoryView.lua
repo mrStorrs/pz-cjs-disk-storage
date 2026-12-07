@@ -90,6 +90,7 @@ end
 
 local function carried(player)
     local queue={{container=player:getInventory(),name="Inventory"}}
+    local worn=player:getWornItems()
     local ci,index=1,0
     return function()
         local source=queue[ci]
@@ -102,7 +103,7 @@ local function carried(player)
         if instanceof(item,"InventoryContainer") then
             queue[#queue+1]={container=item:getInventory(),name=name}
         end
-        if D.hidden(item:getFullType()) then return end
+        if item:isFavorite() or worn:contains(item) or D.hidden(item:getFullType()) then return end
         local equipped=player:isEquipped(item) or player:isAttachedItem(item)
         return {item=item,name=name,kind=item:getFullType(),texture=item:getTex(),count=1,
             weight=item:getUnequippedWeight(),source=equipped and "Equipped" or source.name}

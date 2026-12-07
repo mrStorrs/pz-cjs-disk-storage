@@ -84,6 +84,10 @@ Events.OnGameBoot.Add(function()
                     p:setPrimaryHandItem(cart)
                     local needle=assert(cart:getInventory():AddItem("Base.Needle"))
                     local nail=assert(bag:getInventory():AddItem("Base.Nails"))
+                    local favorite=assert(bag:getInventory():AddItem("Base.Needle"))
+                    ui.leftDirty=false
+                    ISInventoryPaneContextMenu.onFavorite({favorite},nil,true)
+                    assert(ui.leftDirty,"favorite change did not refresh the carried pane")
                     for i=1,32 do cart:getInventory():AddItem("Base.Needle") end
                     ui.left:reload()
                     while ui.left.pending do ui.left:step() end
@@ -91,7 +95,7 @@ Events.OnGameBoot.Add(function()
                     for _,e in ipairs(ui.left.results) do
                         for _,item in ipairs(e.members) do seen[item]=e.source end
                     end
-                    assert(seen[cart]=="Equipped" and seen[bag]=="Equipped")
+                    assert(seen[cart]=="Equipped" and not seen[bag] and not seen[favorite])
                     assert(seen[nail] and seen[needle]==cart:getDisplayName())
                     ui.left.search:setText("Base.Needle")
                     ui.left:reload()
@@ -115,6 +119,7 @@ Events.OnGameBoot.Add(function()
                     end
                     assert(cart:getInventory():getItemCountRecurse("Base.Needle")==0)
                     assert(not cart:getInventory():contains(needle))
+                    assert(bag:getInventory():contains(favorite))
                     for i=1,4 do
                         local wire=inv:AddItem("Base.ElectricWire")
                         wire:getModData().wireNumber=i

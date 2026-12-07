@@ -389,6 +389,17 @@ Events.OnFillInventoryObjectContextMenu.Add(function(index,menu,selection)
     end
 end)
 
-Events.OnContainerUpdate.Add(function()
+local function refreshCarried()
     if active then active.leftDirty=true end
+end
+
+Events.OnContainerUpdate.Add(refreshCarried)
+Events.OnClothingUpdated.Add(refreshCarried)
+
+Events.OnGameBoot.Add(function()
+    local onFavorite=ISInventoryPaneContextMenu.onFavorite
+    ISInventoryPaneContextMenu.onFavorite=function(...)
+        refreshCarried()
+        return onFavorite(...)
+    end
 end)
