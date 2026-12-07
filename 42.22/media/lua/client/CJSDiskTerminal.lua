@@ -150,12 +150,11 @@ function Panel:eject()
     self:refresh()
 end
 
-function Panel:transfer(move,quantity,source)
+function Panel:withdraw(quantity,source)
     if self.job or not self:ready() then return end
     local entry = source or self.right.selected
     local n = quantity or tonumber(self.quantity:getInternalText())
     if not entry or not n or n < 1 or n ~= math.floor(n) then return end
-    local target = D.disk(D.slots(self.drive)[self.slot])
     if self.right.groups[entry.kind]==nil or self.right.groups[entry.kind][entry.name]~=entry then return end
     local index,total=1,0
     local touched,multiple
@@ -165,31 +164,112 @@ function Panel:transfer(move,quantity,source)
             local part=entry.members[index]
             local slots=D.slots(self.drive)
             if D.disk(slots[part.index])~=part.disk then return true,"Source disk removed." end
-            if move and D.disk(slots[self.slot])~=target then return true,"Destination disk removed." end
             local row=part.disk.rows[part.key]
-            if not row or (move and part.disk==target) then
+            if not row then
                 index=index+1
                 budget=budget-1
             else
-                local wanted=math.min(n-total,row.count)
-                if not move then wanted=math.min(wanted,budget) end
-                local amount
-                if move then amount=L.move(part.disk,target,part.key,wanted)
-                else amount=D.withdraw(self.player,part.disk,part.key,wanted) end
+                local wanted=math.min(n-total,row.count,budget)
+                local amount=D.withdraw(self.player,part.disk,part.key,wanted)
                 total=total+amount
-                budget=budget-(move and 1 or math.max(1,amount))
+                budget=budget-math.max(1,amount)
                 if amount>0 then
                     if touched and touched~=part then multiple=true end
                     touched=part
                 end
-                if move or amount<wanted or not part.disk.rows[part.key] then index=index+1 end
+                if amount<wanted or not part.disk.rows[part.key] then index=index+1 end
             end
         end
         local done=total>=n or index>#entry.members
-        local changed=not move and not multiple and touched or nil
-        return done,string.format("%d items %s.",total,move and "transferred" or "withdrawn"),changed
+        local changed=not multiple and touched or nil
+        return done,string.format("%d items withdrawn.",total),changed
     end
     self.job=batch
+end
+
+local function dismissTransfer(panel)
+    if panel.transferMenu then
+        panel:removeChild(panel.transferMenu)
+        panel.transferMenu=nil
+    end
+end
+
+function Panel:openTransfer()
+    if self.job or not self:ready() then return end
+    dismissTransfer(self)
+    local slots=D.slots(self.drive)
+    if #slots<2 then self.message="Insert two disks to transfer items." return end
+
+    local h=self.controlH
+    local w=math.min(self.width-24,math.max(400,widthFor("Destination")*2+96))
+    local height=h*4+32
+    local menu=ISPanel:new(math.floor((self.width-w)/2),math.floor((self.height-height)/2),w,height)
+    menu:initialise()
+    menu.backgroundColor={r=0.10,g=0.10,b=0.10,a=0.98}
+    menu.controlH,menu.capLeft,menu.capMiddle,menu.capRight=h,self.capLeft,self.capMiddle,self.capRight
+    self:addChild(menu)
+    self.transferMenu=menu
+    local half=math.floor((w-76)/2)
+    local choices={}
+    local function choose(ctrl,index,id)
+        if self.transferMenu~=menu then return end
+        ctrl.index,ctrl.diskId=index,id
+        ctrl:setTitle("Slot "..index)
+        menu.confirm.enable=choices[1].diskId~=choices[2].diskId
+    end
+    local function pick(_,ctrl)
+        local list=ISContextMenu.get(self.player:getPlayerNum(),ctrl:getAbsoluteX(),ctrl:getAbsoluteY()+ctrl.height)
+        for index,id in ipairs(D.slots(self.drive)) do
+            list:addOption("Slot "..index,ctrl,choose,index,id)
+        end
+    end
+    choices[1]=button(menu,12,h*2+6,half,"",pick)
+    choices[2]=button(menu,w-12-half,h*2+6,half,"",pick)
+    menu.source,menu.destination=choices[1],choices[2]
+    menu.render=function(m)
+        m:drawText("Transfer disk contents",12,8,1,1,1,1,UIFont.Medium)
+        m:drawText("Source",12,h+8,1,1,1,1,UIFont.Small)
+        m:drawText("Destination",w-12-half,h+8,1,1,1,1,UIFont.Small)
+        local x,y=math.floor(w/2),math.floor(2.5*h+6)
+        m:drawRect(x-13,y-1,24,3,1,1,1,1)
+        for step=0,6 do m:drawRect(x+6+step,y-6+step,2,14-2*step,1,1,1,1) end
+    end
+    menu.confirm=button(menu,w-12-widthFor("Transfer"),height-h-12,widthFor("Transfer"),"Transfer",function()
+        if self.transferMenu~=menu or not self:ready() or self.job then return end
+        local left,right=menu.source,menu.destination
+        local function mounted()
+            local current=D.slots(self.drive)
+            return current[left.index]==left.diskId and current[right.index]==right.diskId
+        end
+        if not mounted() or left.diskId==right.diskId then
+            self.message="Choose two different mounted disks."
+            return
+        end
+        local source,target=D.disk(left.diskId),D.disk(right.diskId)
+        if not source or not target then return end
+        dismissTransfer(self)
+        local index,total,revision=source.size,0,source.revision
+        self.job=function()
+            if not mounted() or revision~=source.revision then
+                return true,string.format("Transfer stopped after %d items. Disk storage changed.",total)
+            end
+            -- Removing a row swaps in the last row. Walking backwards visits each original row once.
+            for i=1,16 do
+                if index==0 then break end
+                local key=source.keys[index]
+                total=total+L.move(source,target,key,source.rows[key].count)
+                index=index-1
+            end
+            revision=source.revision
+            local message=string.format("%d items transferred from slot %d to slot %d.",total,left.index,right.index)
+            if index==0 and source.size>0 then message=message.." Remaining items did not fit." end
+            return index==0,message
+        end
+    end)
+    menu.cancel=button(menu,12,height-h-12,widthFor("Cancel"),"Cancel",function() dismissTransfer(self) end)
+    choose(menu.source,self.slot,slots[self.slot])
+    local dest=self.slot==1 and 2 or 1
+    choose(menu.destination,dest,slots[dest])
 end
 
 local orders={"lower","category","weight","count"}
@@ -275,6 +355,7 @@ end
 local function layout(p)
     local w,h,player=p.width,p.height,p.player
     local quantity=p.quantity and p.quantity:getInternalText() or "1"
+    dismissTransfer(p)
     p:clearChildren()
     local tm=getTextManager()
     local small,medium=tm:getFontHeight(UIFont.Small),tm:getFontHeight(UIFont.Medium)
@@ -327,7 +408,7 @@ local function layout(p)
     local actions={
         {"Deposit / insert",function(s) s:deposit(false) end},
         {"Next slot",Panel.cycle},{"Eject",Panel.eject},{"Quantity"},
-        {"Withdraw",function(s) s:transfer(false) end},{"Move to slot",function(s) s:transfer(true) end},
+        {"Withdraw",function(s) s:withdraw() end},{"Transfer",Panel.openTransfer},
         {"Crafting",function(s)
             if s:ready() and not s.job then D.openCrafting(s.player,s.drive) end
         end}
@@ -341,9 +422,9 @@ local function layout(p)
         actions={{"Actions",function(_,b)
             local menu=ISContextMenu.get(player:getPlayerNum(),b:getAbsoluteX(),b:getAbsoluteY())
             for _,action in ipairs(full) do
-                if action[2] then menu:addOption(action[1],p,action[2]) end
+                if action[2] and action[2]~=Panel.openTransfer then menu:addOption(action[1],p,action[2]) end
             end
-        end}, {"Quantity"},{"Withdraw",function(s) s:transfer(false) end}}
+        end}, {"Quantity"},{"Withdraw",function(s) s:withdraw() end},{"Transfer",Panel.openTransfer}}
         x,line=16,0
         for _,action in ipairs(actions) do
             action.width=widthFor(action[1])

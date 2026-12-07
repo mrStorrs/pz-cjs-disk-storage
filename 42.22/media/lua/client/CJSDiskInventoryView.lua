@@ -48,7 +48,7 @@ function Row:transferStack()
     local v=self.view
     if v.read then v.panel.message="Still counting the stack." return end
     if v.isCarried then v.panel:deposit(true,self.entry)
-    else v.panel:transfer(false,self.entry.count,self.entry) end
+    else v.panel:withdraw(self.entry.count,self.entry) end
 end
 
 function Row:onRightMouseUp()
@@ -60,8 +60,8 @@ function Row:onRightMouseUp()
         menu:addOption(verb.." 1",v.panel,v.panel.deposit,false,e)
         menu:addOption(verb.." all ("..e.count..")",v.panel,v.panel.deposit,true,e)
     else
-        menu:addOption("Withdraw 1",v.panel,v.panel.transfer,false,1,e)
-        menu:addOption("Withdraw all ("..e.count..")",v.panel,v.panel.transfer,false,e.count,e).notAvailable = v.read~=nil
+        menu:addOption("Withdraw 1",v.panel,v.panel.withdraw,1,e)
+        menu:addOption("Withdraw all ("..e.count..")",v.panel,v.panel.withdraw,e.count,e).notAvailable = v.read~=nil
     end
     return true
 end
@@ -69,7 +69,7 @@ end
 function Row:onMouseDoubleClick()
     if isShiftKeyDown() then return true end
     self.view.selected=self.entry
-    if self.view.isCarried then self.view.panel:deposit() else self.view.panel:transfer(false) end
+    if self.view.isCarried then self.view.panel:deposit() else self.view.panel:withdraw() end
     return true
 end
 

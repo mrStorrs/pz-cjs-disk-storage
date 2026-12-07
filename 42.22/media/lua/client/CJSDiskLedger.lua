@@ -20,12 +20,14 @@ function L.add(disk, key, row, amount)
         disk.rows[key] = {name=row.name, kind=row.kind, weight=row.weight,
             bulk=row.bulk, count=amount, index=disk.size}
     end
+    disk.revision = (disk.revision or 0) + 1
     L.revision = L.revision + 1
     disk.used = disk.used + row.weight * amount
 end
 
 function L.remove(disk, key, amount)
     local row = disk.rows[key]
+    disk.revision = (disk.revision or 0) + 1
     L.revision = L.revision + 1
     disk.used = disk.used - row.weight * amount
     row.count = row.count - amount

@@ -155,7 +155,7 @@ Events.OnGameBoot.Add(function()
                     L.add(first.disk,first.key,extra,1)
                     ui.right:updateCount(first.disk,first.key)
                     local snapshot=ui.right.results
-                    ui:transfer(false,1,group)
+                    ui:withdraw(1,group)
                     while ui.job do ui:prerender() end
                     assert(ui.right.results==snapshot and group.count==4)
                     inv:Remove(assert(inv:getFirstTypeRecurse("Base.ElectricWire")))
@@ -164,7 +164,7 @@ Events.OnGameBoot.Add(function()
                         if key==first.key then return 0 end
                         return withdraw(character,disk,key,wanted)
                     end
-                    ui:transfer(false,1,group)
+                    ui:withdraw(1,group)
                     while ui.job do ui:prerender() end
                     D.withdraw=withdraw
                     local recovered=assert(inv:getFirstTypeRecurse("Base.ElectricWire"))
@@ -180,10 +180,52 @@ Events.OnGameBoot.Add(function()
                     ui:prerender()
                     assert(ui.width<oldWidth and ui.right.selected==group)
                     assert(ui.right.search:getInternalText()=="Electrical Wire" and ui.quantity:getInternalText()=="4")
-                    ui:transfer(true,4,group)
+                    local transfer
+                    for _,child in pairs(ui:getChildren()) do
+                        if child.title=="Transfer" then transfer=child break end
+                    end
+                    assert(transfer and transfer:isVisible())
+                    transfer.onclick(transfer.target,transfer)
+                    local dialog=assert(ui.transferMenu)
+                    dialog.cancel.onclick(dialog,dialog.cancel)
+                    assert(not ui.transferMenu and not ui.job)
+                    transfer.onclick(transfer.target,transfer)
+                    dialog=assert(ui.transferMenu)
+                    local function pick(control,index)
+                        control.onclick(dialog,control)
+                        local ctx=getPlayerContextMenu(0)
+                        local option=assert(ctx:getOptionFromName("Slot "..index))
+                        option.onSelect(option.target,option.param1,option.param2)
+                        ctx:setVisible(false)
+                    end
+                    pick(dialog.source,3)
+                    pick(dialog.destination,3)
+                    assert(not dialog.confirm.enable)
+                    local source,target=D.disk(slots[3]),D.disk(slots[2])
+                    local original={}
+                    for key,row in pairs(source.rows) do
+                        if row.kind~="Base.ElectricWire" then original[key]=row.count end
+                    end
+                    L.remove(target,bulkKey,3)
+                    L.add(source,bulkKey,bulkRow,5)
+                    pick(dialog.destination,2)
+                    dialog.confirm.onclick(dialog,dialog.confirm)
+                    while ui.job do ui:prerender() end
+                    assert(source.rows[bulkKey].count==2 and target.used==target.capacity)
+                    assert(ui.message:find("Remaining items did not fit",1,true))
+                    ui:openTransfer()
+                    dialog=ui.transferMenu
+                    pick(dialog.source,3)
+                    pick(dialog.destination,1)
+                    assert(dialog.confirm.enable)
+                    dialog.confirm.onclick(dialog,dialog.confirm)
+                    assert(not ui.transferMenu and ui.job)
                     while ui.job do ui:prerender() end
                     while ui.right.pending do ui.right:step() end
                     assert(ui.right.results[1].count==4 and not D.disk(slots[3]).rows[group.members[4].key])
+                    assert(source.size==0 and D.disk(slots[1]).rows[bulkKey].count==2)
+                    L.remove(D.disk(slots[1]),bulkKey,2)
+                    for key,count in pairs(original) do assert(L.move(D.disk(slots[1]),source,key,count)==count) end
                     ui.right.itemPool[1]:transferStack()
                     while ui.job do ui:prerender() end
                     local markers={}

@@ -32,7 +32,7 @@ Events.OnGameStart.Add(function()
     ui.right:step()
     ui.right.selected=ui.right.results[1]
     ui.quantity:setText("128")
-    ui:transfer(false)
+    ui:withdraw()
     assert(ui.job)
     local done=ui.job()
     assert(not done)
@@ -62,6 +62,8 @@ Events.OnGameStart.Add(function()
                 Events.OnTick.Remove(upgrade)
                 assert(not D.insert(p,second,inv:getFirstTypeRecurse("CJSDigital.Disk256")))
                 local preview=D.open(p,second)
+                preview:openTransfer()
+                assert(preview.transferMenu and preview.transferMenu.confirm.enable)
                 local frames=0
                 local function verifyRender()
                     frames=frames+1
