@@ -120,7 +120,7 @@ Events.OnGameBoot.Add(function()
                     for _,e in ipairs(ui.left.results) do
                         for _,item in ipairs(e.members) do seen[item]=e.source end
                     end
-                    assert(seen[cart]=="Equipped" and not seen[bag] and not seen[favorite])
+                    assert(not seen[cart] and not seen[bag] and not seen[favorite])
                     assert(not seen[attached] and not seen[keyItem] and not seen[cosmetic])
                     assert(seen[nail] and seen[needle]==cart:getDisplayName())
                     ui.left.search:setText("Base.Needle")
@@ -145,6 +145,9 @@ Events.OnGameBoot.Add(function()
                     end
                     assert(cart:getInventory():getItemCountRecurse("Base.Needle")==0)
                     assert(not cart:getInventory():contains(needle))
+                    p:setPrimaryHandItem(nil)
+                    assert(D.hiddenCarried(p,cart) and D.deposit(p,D.disk(slots[1]),cart))
+                    p:setPrimaryHandItem(cart)
                     assert(bag:getInventory():contains(favorite))
                     local transferAll
                     for _,child in pairs(ui:getChildren()) do

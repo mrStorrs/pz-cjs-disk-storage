@@ -80,7 +80,9 @@ function D.hidden(kind)
 end
 
 function D.hiddenCarried(player,item)
-    return item:isFavorite() or player:getWornItems():contains(item) or player:isAttachedItem(item) or D.hidden(item:getFullType())
+    local kind=item:getFullType()
+    return item:isFavorite() or player:getWornItems():contains(item) or player:isAttachedItem(item)
+        or D.hidden(kind) or (SaucedCarts and SaucedCarts.isRegistered and SaucedCarts.isRegistered(kind))
 end
 
 function D.carriedItems(player)
