@@ -57,10 +57,13 @@ function D.eject(player, drive, index)
     if not disk then return "Disk record is unavailable." end
     local ok,item = pcall(cjsDiskDecode,disk.shell)
     if not ok or not item then return "Could not restore the disk casing." end
-    item:getModData().diskKey = slots[index]
+    local id = slots[index]
+    local empty = disk.size == 0
+    item:getModData().diskKey = not empty and id or nil
     if not player:getInventory():AddItem(item) then return "Could not eject disk." end
     table.remove(slots, index)
     disk.shell = nil
+    if empty then records()[id] = nil end
     drive:getWorldItem():flagForHotSave()
 end
 

@@ -29,7 +29,7 @@ maps
 }
 LIST
 grep -E '^(version|termsOfServiceVersion|tutorialDone)=' "$(dirname "$live")/options.ini" >"$profile/options.ini"
-printf 'width=1024\nheight=768\nfullScreen=false\n' >>"$profile/options.ini"
+printf 'width=1024\nheight=768\nfullScreen=false\nshowSurvivalGuide=false\n' >>"$profile/options.ini"
 cd "$game"
 run_game() {
 timeout 240 xvfb-run -a -s '-screen 0 1024x768x24 +extension GLX' bash -eu -c '
@@ -46,7 +46,7 @@ timeout 240 xvfb-run -a -s '-screen 0 1024x768x24 +extension GLX' bash -eu -c '
             exit 0
         fi
         if grep -q "Lua((MOD:Disk Probe)).*lua:" "$1/console.txt" 2>/dev/null; then exit 1; fi
-        if grep -q "game loading took" "$1/console.txt" 2>/dev/null; then
+        if grep -q "game loading took" "$1/console.txt" 2>/dev/null && ! grep -q "binkId: 3" "$1/console.txt"; then
             xdotool mousemove 512 575 mousedown 1
             sleep 0.4
             xdotool mouseup 1

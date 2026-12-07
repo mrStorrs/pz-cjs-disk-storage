@@ -81,7 +81,6 @@ for i,tier in enumerate(tiers+[0]):
     model = "CJSDS"+name
     label = ("Storage Disk "+(str(tier//1024)+"K" if tier>=1024 else str(tier))) if tier else "Disk Drive Terminal"
     names["CJSDigital."+name]=label
-    recipes["Make"+name]="Assemble "+label
     faces=[]
     def part(x,y,z,w,h,d,b,c):
         faces.extend(enclosure(x,y,z,w,h,d,b,c))
@@ -106,11 +105,6 @@ for i,tier in enumerate(tiers+[0]):
         part(0,.24,.183,.33,.051,.012,.006,5)
         part(-.078,.24,.191,.125,.005,.002,.001,4)
     renders.append(export(model,faces,accents[i] if tier else "#83d8c6"))
-    inputs = ["item 2 [Base.ElectronicsScrap]","item 1 [Base.ElectricWire]"]
-    if i and tier:
-        inputs[0] = "item %d [Base.ElectronicsScrap]" % (2 + i * 3)
-    if not tier:
-        inputs=["item 6 [Base.ElectronicsScrap]","item 2 [Base.ElectricWire]","item 2 [Base.SheetMetal]"]
     scripts.append(f"""
     model {model}
     {{
@@ -126,9 +120,26 @@ for i,tier in enumerate(tiers+[0]):
         Icon = {model},
         WorldStaticModel = {model},
     }}
+""".rstrip())
+    if tier in (128, 512, 65536):
+        continue  # Existing saves can still mount disks made before the four-tier progression.
+    recipes["Make"+name]="Assemble "+label
+    skill_line = ""
+    if tier == 0:
+        inputs=["item 6 [Base.ElectronicsScrap]","item 2 [Base.ElectricWire]","item 2 [Base.SheetMetal]"]
+    else:
+        level = {256:2, 1024:4, 4096:6, 16384:8}[tier]
+        skill_line = f"\n        timedAction = MakingElectrical,\n        SkillRequired = Electricity:{level},"
+        if tier == 256:
+            inputs=["item 4 [Base.ElectronicsScrap]", "item 2 [Base.ElectricWire]"]
+        else:
+            gem = {1024:"Emerald", 4096:"Diamond", 16384:"Amethyst"}[tier]
+            inputs=[f"item 4 [CJSDigital.Disk{tier//4}]", f"item 1 [Base.{gem}]"]
+            skill_line += "\n        OnTest = CJSDiskRecipes.canConsume,"
+    scripts.append(f"""
     craftRecipe Make{name}
     {{
-        category = Electrical,
+        category = Electrical,{skill_line}
         time = 80,
         Tags = InHandCraft,
         inputs

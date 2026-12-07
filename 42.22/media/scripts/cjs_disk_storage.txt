@@ -16,21 +16,6 @@ module CJSDigital
         Icon = CJSDSDisk128,
         WorldStaticModel = CJSDSDisk128,
     }
-    craftRecipe MakeDisk128
-    {
-        category = Electrical,
-        time = 80,
-        Tags = InHandCraft,
-        inputs
-        {
-            item 2 [Base.ElectronicsScrap],
-            item 1 [Base.ElectricWire],
-        }
-        outputs
-        {
-            item 1 CJSDigital.Disk128,
-        }
-    }
 
     model CJSDSDisk256
     {
@@ -46,15 +31,18 @@ module CJSDigital
         Icon = CJSDSDisk256,
         WorldStaticModel = CJSDSDisk256,
     }
+
     craftRecipe MakeDisk256
     {
         category = Electrical,
+        timedAction = MakingElectrical,
+        SkillRequired = Electricity:2,
         time = 80,
         Tags = InHandCraft,
         inputs
         {
-            item 5 [Base.ElectronicsScrap],
-            item 1 [Base.ElectricWire],
+            item 4 [Base.ElectronicsScrap],
+            item 2 [Base.ElectricWire],
         }
         outputs
         {
@@ -76,21 +64,6 @@ module CJSDigital
         Icon = CJSDSDisk512,
         WorldStaticModel = CJSDSDisk512,
     }
-    craftRecipe MakeDisk512
-    {
-        category = Electrical,
-        time = 80,
-        Tags = InHandCraft,
-        inputs
-        {
-            item 8 [Base.ElectronicsScrap],
-            item 1 [Base.ElectricWire],
-        }
-        outputs
-        {
-            item 1 CJSDigital.Disk512,
-        }
-    }
 
     model CJSDSDisk1024
     {
@@ -106,15 +79,19 @@ module CJSDigital
         Icon = CJSDSDisk1024,
         WorldStaticModel = CJSDSDisk1024,
     }
+
     craftRecipe MakeDisk1024
     {
         category = Electrical,
+        timedAction = MakingElectrical,
+        SkillRequired = Electricity:4,
+        OnTest = CJSDiskRecipes.canConsume,
         time = 80,
         Tags = InHandCraft,
         inputs
         {
-            item 11 [Base.ElectronicsScrap],
-            item 1 [Base.ElectricWire],
+            item 4 [CJSDigital.Disk256],
+            item 1 [Base.Emerald],
         }
         outputs
         {
@@ -136,15 +113,19 @@ module CJSDigital
         Icon = CJSDSDisk4096,
         WorldStaticModel = CJSDSDisk4096,
     }
+
     craftRecipe MakeDisk4096
     {
         category = Electrical,
+        timedAction = MakingElectrical,
+        SkillRequired = Electricity:6,
+        OnTest = CJSDiskRecipes.canConsume,
         time = 80,
         Tags = InHandCraft,
         inputs
         {
-            item 14 [Base.ElectronicsScrap],
-            item 1 [Base.ElectricWire],
+            item 4 [CJSDigital.Disk1024],
+            item 1 [Base.Diamond],
         }
         outputs
         {
@@ -166,15 +147,19 @@ module CJSDigital
         Icon = CJSDSDisk16384,
         WorldStaticModel = CJSDSDisk16384,
     }
+
     craftRecipe MakeDisk16384
     {
         category = Electrical,
+        timedAction = MakingElectrical,
+        SkillRequired = Electricity:8,
+        OnTest = CJSDiskRecipes.canConsume,
         time = 80,
         Tags = InHandCraft,
         inputs
         {
-            item 17 [Base.ElectronicsScrap],
-            item 1 [Base.ElectricWire],
+            item 4 [CJSDigital.Disk4096],
+            item 1 [Base.Amethyst],
         }
         outputs
         {
@@ -196,21 +181,6 @@ module CJSDigital
         Icon = CJSDSDisk65536,
         WorldStaticModel = CJSDSDisk65536,
     }
-    craftRecipe MakeDisk65536
-    {
-        category = Electrical,
-        time = 80,
-        Tags = InHandCraft,
-        inputs
-        {
-            item 20 [Base.ElectronicsScrap],
-            item 1 [Base.ElectricWire],
-        }
-        outputs
-        {
-            item 1 CJSDigital.Disk65536,
-        }
-    }
 
     model CJSDSDrive
     {
@@ -226,6 +196,7 @@ module CJSDigital
         Icon = CJSDSDrive,
         WorldStaticModel = CJSDSDrive,
     }
+
     craftRecipe MakeDrive
     {
         category = Electrical,

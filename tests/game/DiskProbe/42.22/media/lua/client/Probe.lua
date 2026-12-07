@@ -13,7 +13,7 @@ Events.OnGameBoot.Add(function()
             local drive = assert(instanceItem(D.type))
             p:getSquare():AddWorldInventoryItem(drive,0.5,0.5,0)
             assert(D.near(p,drive))
-            for _,n in ipairs({128,65536,65536}) do
+            for _,n in ipairs({256,16384,16384}) do
                 local item=assert(inv:AddItem("CJSDigital.Disk"..n))
                 assert(not instanceof(item,"InventoryContainer"))
                 assert(not D.insert(p,drive,item))
@@ -42,7 +42,7 @@ Events.OnGameBoot.Add(function()
             end
             local id=slots[1]
             assert(not D.eject(p,drive,1))
-            local diskItem=inv:getFirstTypeRecurse("CJSDigital.Disk128")
+            local diskItem=inv:getFirstTypeRecurse("CJSDigital.Disk256")
             assert(diskItem)
             assert(not D.insert(p,drive,diskItem))
             assert(D.disk(id)==disk)
@@ -67,7 +67,7 @@ Events.OnGameBoot.Add(function()
             assert(D.disk(targetId).rows[bulkKey].count==10000000+remaining)
             local frames={}
             local phase, previous = 1,nil
-            local ui
+            local ui,craftLogic
             local reads=0
             local lookup=D.disk
             local function frame()
@@ -100,11 +100,20 @@ Events.OnGameBoot.Add(function()
                     ui:scan()
                     assert(#ui.list.items==1 and ui.list.items[1].item.key==bulkKey)
                     ui:close()
-                    local recipe=assert(getScriptManager():getCraftRecipe("CJSDigital.MakeDisk128"))
+                    local recipe=assert(getScriptManager():getCraftRecipe("CJSDigital.MakeDisk256"))
+                    for _,step in ipairs({{256,2},{1024,4},{4096,6},{16384,8}}) do
+                        local r=assert(getScriptManager():getCraftRecipe("CJSDigital.MakeDisk"..step[1]))
+                        p:setPerkLevelDebug(Perks.Electricity,step[2]-1)
+                        assert(not r:characterHasRequiredSkills(p))
+                        p:setPerkLevelDebug(Perks.Electricity,step[2])
+                        assert(r:characterHasRequiredSkills(p))
+                    end
+                    p:setPerkLevelDebug(Perks.Electricity,2)
                     local testDisk=D.disk(slots[1])
-                    for n=1,2 do assert(not D.deposit(p,testDisk,inv:AddItem("Base.ElectronicsScrap"))) end
-                    inv:AddItem("Base.ElectricWire")
+                    for n=1,4 do assert(not D.deposit(p,testDisk,inv:AddItem("Base.ElectronicsScrap"))) end
+                    for n=1,2 do inv:AddItem("Base.ElectricWire") end
                     ISEntityUI.OpenHandcraftWindow(p,nil,"*",true,recipe)
+                    local window=ISEntityUI.GetWindowInstance(0,"HandcraftWindow")
                     local stage,err=D.craftJob(p,drive)
                     assert(stage,tostring(err))
                     local done,message
@@ -114,13 +123,25 @@ Events.OnGameBoot.Add(function()
                     end
                     assert(done and inv:getItemCountRecurse("Base.ElectronicsScrap")>=2,tostring(message))
                     print("DISKPROBE craft "..message)
-                    ISEntityUI.GetWindowInstance(0,"HandcraftWindow"):close()
+                    craftLogic=window.handCraftPanel.logic
                     assert(not D.eject(p,drive,1))
-                    local carried=inv:getFirstTypeRecurse("CJSDigital.Disk65536")
+                    local carried=inv:getFirstTypeRecurse("CJSDigital.Disk16384")
                     assert(carried and not instanceof(carried,"InventoryContainer"))
                     getPlayerInventory(0):setVisible(true)
                     D.disk=function(id) reads=reads+1 return lookup(id) end
                     setGameSpeed(1)
+                end
+                if craftLogic and #frames==45 then
+                    local items=inv:getItems()
+                    for i=0,items:size()-1 do
+                        local item=items:get(i)
+                        if item:getFullType()=="Base.ElectronicsScrap" or item:getFullType()=="Base.ElectricWire" then
+                            craftLogic:offerInputItem(item)
+                        end
+                    end
+                    local actions=ISEntityUI.HandcraftStartMultiple(p,craftLogic,false,1,true)
+                    assert(actions and #actions==1,"could not queue normal craft; possible="..craftLogic:getPossibleCraftCount(true).." scrap="..inv:getItemCountRecurse("Base.ElectronicsScrap").." wire="..inv:getItemCountRecurse("Base.ElectricWire"))
+                    craftLogic=nil
                 end
                 local now=getTimestampMs()
                 if #frames%15==0 then getPlayerInventory(0).inventoryPane:refreshContainer() end
@@ -137,12 +158,16 @@ Events.OnGameBoot.Add(function()
                         end
                         D.disk=lookup
                         Events.OnPostRender.Remove(frame)
+                        assert(inv:getItemCountRecurse("CJSDigital.Disk256")==1,"missing crafted disk")
+                        assert(inv:getItemCountRecurse("Base.ElectronicsScrap")==0,"scrap not consumed")
+                        assert(inv:getItemCountRecurse("Base.ElectricWire")==0,"wire not consumed")
+                        print("DISKPROBE crafted 256 disk at Electrical 2 and checked all four skill gates")
                         diskProbeSave()
                         print("DISKPROBE SAVED")
                         return
                     end
                     if phase==5 then
-                        assert(not D.insert(p,drive,inv:getFirstTypeRecurse("CJSDigital.Disk65536")))
+                        assert(not D.insert(p,drive,inv:getFirstTypeRecurse("CJSDigital.Disk16384")))
                         assert(not D.eject(p,drive,1))
                         reads=0
                     end
