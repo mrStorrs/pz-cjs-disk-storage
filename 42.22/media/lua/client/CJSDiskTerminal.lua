@@ -16,6 +16,28 @@ function TextButton:render()
     self:drawTextCentre(self.title,self.width/2,(self.height-getTextManager():getFontHeight(UIFont.Small))/2,0.95,0.97,0.96,1,UIFont.Small)
 end
 
+local SlotButton=NI_SquareButton:derive("CJSDiskSlotButton")
+local slotColors={{0.16,0.54,0.31},{0.84,0.42,0.08},{0.72,0.19,0.19}}
+
+function SlotButton:render()
+    NI_SquareButton.render(self)
+    if self.selected and self.buttonBorderTexture then
+        self:drawTextureScaled(self.buttonBorderTexture,0,0,self.width,self.height,1,0.44,0.88,1)
+    end
+    local y=self.compact and 2 or math.floor((self.height-self.fontHeight)/2)
+    local x=8
+    if self.diskIcon then
+        self:drawTextureScaledAspect(self.diskIcon,x,self.compact and y or math.floor((self.height-20)/2),20,20,1,1,1,1)
+        x=x+24
+    end
+    self:drawText(self.slotText,x,y,1,1,1,1,UIFont.Small)
+    if self.compact then
+        self:drawTextCentre(self.usage,self.width/2,self.height-self.fontHeight-3,0.96,0.97,0.98,1,UIFont.Small)
+    else
+        self:drawTextRight(self.usage,self.width-8,y,0.96,0.97,0.98,1,UIFont.Small)
+    end
+end
+
 local function widthFor(label)
     return getTextManager():MeasureStringX(UIFont.Small,label)+24
 end
@@ -50,7 +72,29 @@ end
 
 function Panel:updateLabel()
     local slots = D.slots(self.drive)
-    local disk = slots[self.slot] and D.disk(slots[self.slot])
+    self.slotRevision=L.revision
+    local disk
+    for index,b in ipairs(self.slotButtons) do
+        local mounted=slots[index] and D.disk(slots[index])
+        b.selected=mounted~=nil and index==self.slot
+        b:setActive(mounted~=nil)
+        b.enable=mounted~=nil
+        local capacity=mounted and mounted.capacity
+        if capacity~=b.capacity then
+            b.capacity=capacity
+            b.diskIcon=capacity and getTexture(string.format("media/textures/Item_CJSDSDisk%d.png",capacity/1000000)) or nil
+        end
+        local percent=mounted and math.floor(100*mounted.used/capacity)
+        if percent~=b.percent or not b.usage then
+            b.percent=percent
+            b.usage=percent and (percent.."%") or "-"
+            if percent then
+                local color=slotColors[percent>=95 and 3 or percent>=75 and 2 or 1]
+                b:setActiveColor(color[1],color[2],color[3])
+            end
+        end
+        if b.selected then disk=mounted end
+    end
     self.label = disk and string.format("Slot %d of %d     %.3f / %g weight",
         self.slot,#slots,disk.used/1000000,disk.capacity/1000000) or "Drive empty"
 end
@@ -62,6 +106,7 @@ function Panel:prerender()
         self.layoutPending=false
         self:layout()
     end
+    if self.slotRevision~=L.revision then self:updateLabel() end
     if self.job then
         local done,message,changed=self.job()
         self.message=message
@@ -239,6 +284,30 @@ local function layout(p)
         p.labelRight,p.labelY=w-16,p.headingY-4
         p.headingY=p.headingY+small+8
     end
+    local slotGap=4
+    local slotMin=44+tm:MeasureStringX(UIFont.Small,"8100%")
+    local slotWidth=math.floor((w-32-7*slotGap)/8)
+    local compact=slotWidth<slotMin
+    local slotHeight=compact and math.max(20,small)+small+6 or p.controlH
+    p.slotButtons={}
+    local function selectSlot(panel,b)
+        if panel.job or not panel:ready() or not D.slots(panel.drive)[b.index] then return end
+        panel.slot=b.index
+        panel:updateLabel()
+    end
+    for i=1,8 do
+        local x=16+(i-1)*(slotWidth+slotGap)
+        local y=p.headingY
+        local b=SlotButton:new(x,y,slotHeight,nil,p,selectSlot)
+        b:initialise()
+        b:setWidth(slotWidth)
+        b.compact=compact
+        b.index,b.slotText,b.fontHeight=i,tostring(i),small
+        p:addChild(b)
+        p.slotButtons[i]=b
+    end
+    p:updateLabel()
+    p.headingY=p.headingY+slotHeight+slotGap+4
     p.searchY=p.headingY+medium+10
     p.listY=p.searchY+p.controlH+12
     local gap=8

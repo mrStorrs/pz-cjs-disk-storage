@@ -76,6 +76,22 @@ Events.OnGameBoot.Add(function()
                     local start=getTimestampMs()
                     ui=D.open(p,drive)
                     assert(ui)
+                    assert(#ui.slotButtons==8 and ui.slotButtons[1].selected)
+                    local second=ui.slotButtons[2]
+                    assert(second.diskIcon and second.usage=="100%" and not ui.slotButtons[8].enable)
+                    local allRows=ui.right.results
+                    second.onclick(ui,second)
+                    assert(ui.slot==2 and second.selected and not ui.slotButtons[1].selected and ui.right.results==allRows)
+                    assert(ui.label:find("16384.000 / 16384 weight",1,true))
+                    local mounted=D.disk(D.slots(drive)[2])
+                    local savedUsed=mounted.used
+                    for _,case in ipairs({{7499,"74%",0.16},{7500,"75%",0.84},{9499,"94%",0.84},{9500,"95%",0.72}}) do
+                        mounted.used=math.floor(mounted.capacity*case[1]/10000)
+                        ui:updateLabel()
+                        assert(second.usage==case[2] and second.activeColor.r==case[3])
+                    end
+                    mounted.used=savedUsed
+                    ui.slotButtons[1].onclick(ui,ui.slotButtons[1])
                     ui.right:step()
                     print("DISKPROBE terminal open ms="..(getTimestampMs()-start))
                     local bag=assert(inv:AddItem("Base.Bag_NormalHikingBag"))
