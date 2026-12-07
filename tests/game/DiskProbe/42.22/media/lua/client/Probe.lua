@@ -1,0 +1,182 @@
+Events.OnGameBoot.Add(function()
+    debugScenarios.DiskProbe = {
+        name="Disk storage",forceLaunch=true,startLoc={x=10835,y=10144,z=0},
+        setSandbox=function() SandboxVars.Zombies=6 end,
+        onStart=function()
+            local D,L,p = CJSDiskDrive,CJSDiskLedger,getPlayer()
+            local inv = p:getInventory()
+            for _,kind in ipairs({"Drive","Disk128","Disk256","Disk512","Disk1024","Disk4096","Disk16384","Disk65536"}) do
+                local item=assert(instanceItem("CJSDigital."..kind))
+                assert(diskProbeModel(item),"missing 3D model for "..kind)
+                diskProbeMeshReady(item:getWorldStaticModel())
+            end
+            local drive = assert(instanceItem(D.type))
+            p:getSquare():AddWorldInventoryItem(drive,0.5,0.5,0)
+            assert(D.near(p,drive))
+            for _,n in ipairs({256,16384,16384}) do
+                local item=assert(inv:AddItem("CJSDigital.Disk"..n))
+                assert(not instanceof(item,"InventoryContainer"))
+                assert(not D.insert(p,drive,item))
+            end
+            local slots=D.slots(drive)
+            local disk=D.disk(slots[1])
+            for i=1,2 do
+                local item=assert(inv:AddItem("Base.Nails"))
+                local err=D.deposit(p,disk,item)
+                assert(not err,tostring(err))
+            end
+            local key,row
+            for k,r in pairs(disk.rows) do key,row=k,r break end
+            assert(row.count==2,"nails did not aggregate")
+            assert(D.withdraw(p,disk,key,1)==1)
+            local gear=assert(inv:AddItem("Base.Hammer"))
+            gear:setCondition(2)
+            gear:getModData().probe="oak"
+            local err=D.deposit(p,disk,gear)
+            assert(not err,tostring(err))
+            for k,r in pairs(disk.rows) do
+                if r.kind=="Base.Hammer" then
+                    local restored=cjsDiskDecode(k)
+                    assert(restored:getCondition()==2 and restored:getModData().probe=="oak")
+                end
+            end
+            local id=slots[1]
+            assert(not D.eject(p,drive,1))
+            local diskItem=inv:getFirstTypeRecurse("CJSDigital.Disk256")
+            assert(diskItem)
+            assert(not D.insert(p,drive,diskItem))
+            assert(D.disk(id)==disk)
+            local big=D.disk(slots[1])
+            local target=D.disk(slots[2])
+            assert(not D.deposit(p,big,inv:AddItem("DiskProbe.Contact")))
+            local bulkKey,bulkRow
+            for k,r in pairs(big.rows) do bulkKey,bulkRow=k,r end
+            L.add(big,bulkKey,bulkRow,9999999)
+            local start=getTimestampMs()
+            assert(L.move(big,target,bulkKey,10000000)==10000000)
+            print("DISKPROBE ten million transfer ms="..(getTimestampMs()-start))
+            assert(bulkRow.weight>0,"expected weighted test item")
+            local remaining=L.fit(target,bulkRow.weight,100000000)
+            L.add(target,bulkKey,bulkRow,remaining)
+            print("DISKPROBE capacity="..target.capacity.." used="..target.used.." unit="..bulkRow.weight)
+            assert(L.fit(target,bulkRow.weight,1)==0)
+            local targetId=slots[2]
+            start=getTimestampMs()
+            diskProbeReload()
+            print("DISKPROBE persistence ms="..(getTimestampMs()-start))
+            assert(D.disk(targetId).rows[bulkKey].count==10000000+remaining)
+            local frames={}
+            local phase, previous = 1,nil
+            local ui,craftLogic
+            local reads=0
+            local lookup=D.disk
+            local function frame()
+                if not ui then
+                    local start=getTimestampMs()
+                    ui=D.open(p,drive)
+                    assert(ui)
+                    ui:scan()
+                    print("DISKPROBE terminal open ms="..(getTimestampMs()-start))
+                    local synthetic=D.disk(slots[1])
+                    for i=1,20000 do
+                        L.add(synthetic,"search"..i,{name="Fixture "..i,kind="DiskProbe.Contact",weight=1},1)
+                    end
+                    for attempt=1,3 do
+                        ui.search:setText("fixture 20000")
+                        ui:refresh()
+                        local steps,peak=0,0
+                        while ui.scanning do
+                            local t=getTimestampMs()
+                            ui:scan()
+                            peak=math.max(peak,getTimestampMs()-t)
+                            steps=steps+1
+                        end
+                        assert(steps>=200 and #ui.list.items==1)
+                        print("DISKPROBE 20000 distinct late search steps="..steps.." max batch ms="..peak)
+                    end
+                    for i=1,20000 do L.remove(synthetic,"search"..i,1) end
+                    ui.search:setText("contact")
+                    ui:refresh()
+                    ui:scan()
+                    assert(#ui.list.items==1 and ui.list.items[1].item.key==bulkKey)
+                    ui:close()
+                    local recipe=assert(getScriptManager():getCraftRecipe("CJSDigital.MakeDisk256"))
+                    for _,step in ipairs({{256,2},{1024,4},{4096,6},{16384,8}}) do
+                        local r=assert(getScriptManager():getCraftRecipe("CJSDigital.MakeDisk"..step[1]))
+                        p:setPerkLevelDebug(Perks.Electricity,step[2]-1)
+                        assert(not r:characterHasRequiredSkills(p))
+                        p:setPerkLevelDebug(Perks.Electricity,step[2])
+                        assert(r:characterHasRequiredSkills(p))
+                    end
+                    p:setPerkLevelDebug(Perks.Electricity,2)
+                    local testDisk=D.disk(slots[1])
+                    for n=1,4 do assert(not D.deposit(p,testDisk,inv:AddItem("Base.ElectronicsScrap"))) end
+                    for n=1,2 do inv:AddItem("Base.ElectricWire") end
+                    ISEntityUI.OpenHandcraftWindow(p,nil,"*",true,recipe)
+                    local window=ISEntityUI.GetWindowInstance(0,"HandcraftWindow")
+                    local stage,err=D.craftJob(p,drive)
+                    assert(stage,tostring(err))
+                    local done,message
+                    for step=1,100 do
+                        done,message=stage()
+                        if done then break end
+                    end
+                    assert(done and inv:getItemCountRecurse("Base.ElectronicsScrap")>=2,tostring(message))
+                    print("DISKPROBE craft "..message)
+                    craftLogic=window.handCraftPanel.logic
+                    assert(not D.eject(p,drive,1))
+                    local carried=inv:getFirstTypeRecurse("CJSDigital.Disk16384")
+                    assert(carried and not instanceof(carried,"InventoryContainer"))
+                    getPlayerInventory(0):setVisible(true)
+                    D.disk=function(id) reads=reads+1 return lookup(id) end
+                    setGameSpeed(1)
+                end
+                if craftLogic and #frames==45 then
+                    local items=inv:getItems()
+                    for i=0,items:size()-1 do
+                        local item=items:get(i)
+                        if item:getFullType()=="Base.ElectronicsScrap" or item:getFullType()=="Base.ElectricWire" then
+                            craftLogic:offerInputItem(item)
+                        end
+                    end
+                    local actions=ISEntityUI.HandcraftStartMultiple(p,craftLogic,false,1,true)
+                    assert(actions and #actions==1,"could not queue normal craft; possible="..craftLogic:getPossibleCraftCount(true).." scrap="..inv:getItemCountRecurse("Base.ElectronicsScrap").." wire="..inv:getItemCountRecurse("Base.ElectricWire"))
+                    craftLogic=nil
+                end
+                local now=getTimestampMs()
+                if #frames%15==0 then getPlayerInventory(0).inventoryPane:refreshContainer() end
+                if previous then table.insert(frames,now-previous) end
+                previous=now
+                if #frames>=90 then
+                    table.sort(frames)
+                    print("DISKPROBE carried "..(phase<=4 and "control" or "full").." speed="..getGameSpeed().." p50="..frames[45].." p95="..frames[86].." max="..frames[90])
+                    phase=phase+1
+                    assert(reads==0,"ejected disk traversed storage")
+                    if phase>8 then
+                        for _,kind in ipairs({"Drive","Disk128","Disk256","Disk512","Disk1024","Disk4096","Disk16384","Disk65536"}) do
+                            assert(diskProbeMeshReady(instanceItem("CJSDigital."..kind):getWorldStaticModel()),"unloaded mesh "..kind)
+                        end
+                        D.disk=lookup
+                        Events.OnPostRender.Remove(frame)
+                        assert(inv:getItemCountRecurse("CJSDigital.Disk256")==1,"missing crafted disk")
+                        assert(inv:getItemCountRecurse("Base.ElectronicsScrap")==0,"scrap not consumed")
+                        assert(inv:getItemCountRecurse("Base.ElectricWire")==0,"wire not consumed")
+                        print("DISKPROBE crafted 256 disk at Electrical 2 and checked all four skill gates")
+                        diskProbeSave()
+                        print("DISKPROBE SAVED")
+                        return
+                    end
+                    if phase==5 then
+                        assert(not D.insert(p,drive,inv:getFirstTypeRecurse("CJSDigital.Disk16384")))
+                        assert(not D.eject(p,drive,1))
+                        reads=0
+                    end
+                    setGameSpeed((phase-1)%4+1)
+                    frames={}
+                end
+            end
+            Events.OnPostRender.Add(frame)
+        end
+    }
+    getDebugOptions():setBoolean("DebugScenario.ForceLaunch",true)
+end)

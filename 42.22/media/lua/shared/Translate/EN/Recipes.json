@@ -1,0 +1,7 @@
+{
+  "MakeDisk256": "Assemble Storage Disk 256",
+  "MakeDisk1024": "Assemble Storage Disk 1K",
+  "MakeDisk4096": "Assemble Storage Disk 4K",
+  "MakeDisk16384": "Assemble Storage Disk 16K",
+  "MakeDrive": "Assemble Disk Drive Terminal"
+}

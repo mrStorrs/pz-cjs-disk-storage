@@ -1,0 +1,35 @@
+# CJS Disk Storage
+
+Store carried items on removable disks in single-player Project Zomboid. Each Disk Drive Terminal holds up to eight disks. You can eject a disk and open its contents in another drive in the same save.
+
+Enable ZombieBuddy and CJS Disk Storage (`cjsDiskStorage`). The mod ships its Java component in the `42.22/` payload.
+
+## Use a drive
+
+1. Open the Electrical handcraft recipes. A Disk Drive Terminal takes 6 Scrap Electronics, 2 Electrical Wire and 2 Steel Sheets. Craft at least one storage disk as well.
+2. Drop the drive on the ground. Stay on the same floor within two tiles, then right-click its tile and choose **Open disk drive**.
+3. With the terminal open, right-click a disk in your inventory and choose **Insert disk**. Use **Next slot** to select the destination, then right-click carried items and choose **Deposit selected into slot**.
+4. Search the list across all mounted disks. Each result shows its source slot. Select a result and enter a quantity, then choose **Withdraw** to take items or **Move to slot** to transfer them to the selected destination. **Eject** returns the selected disk to your inventory.
+
+Each physical disk weighs 0.15 when empty or full. A carried disk has no container panel or contents preview. Vanilla and modded items share the same capacity rules. Withdrawals stop when your inventory runs out of room. Before depositing an item, unequip it, detach it, clear its favorite flag and empty it if it is a bag. Food, animals, disks and drives are excluded.
+
+## Craft a storage disk
+
+Each recipe makes one disk. Capacity is measured in unequipped Zomboid weight.
+
+| Disk | Electrical level | Ingredients |
+| --- | ---: | --- |
+| 256 | 2 | 4 Scrap Electronics and 2 Electrical Wire |
+| 1K | 4 | 4 empty 256 disks and 1 Emerald |
+| 4K | 6 | 4 empty 1K disks and 1 Diamond |
+| 16K | 8 | 4 empty 4K disks and 1 Amethyst |
+
+Upgrade recipes take loose gems. To reuse a disk containing items, move its contents elsewhere in the terminal and eject it empty. If a disk was last ejected in an earlier version, insert and eject it again after emptying it. Eight 16K disks hold 131,072 weight units. Disks from retired tiers can still be opened in the drive.
+
+## Craft with stored items
+
+Choose **Recipes**, select a handcraft recipe and leave its window open. In the terminal, choose **Stage recipe** to withdraw missing eligible ingredients from the mounted disks into your inventory, up to 64 items per pass. Finish crafting in the recipe window. Staged items stay in your inventory if you change your mind.
+
+## Rebuild the Java component
+
+Run `tools/build.sh` with JDK 25. Set `PZ_GAME` to the game directory containing `projectzomboid.jar` if it differs from the script's default. The script rebuilds `42.22/media/java/DiskStorage.jar`.
