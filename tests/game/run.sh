@@ -13,13 +13,15 @@ mkdir -p "$probe/media/java"
 javac -cp "$game/projectzomboid.jar" -d "$profile/classes" "$root/tests/game/ProbeBridge.java"
 jar cf "$probe/media/java/Probe.jar" -C "$profile/classes" com
 ln -s "$root" "$profile/mods/cjsDiskStorage"
-for name in ZombieBuddy cjsLinuxPathCompat; do ln -s "$live/$name" "$profile/mods/$name"; done
+for name in ZombieBuddy SaucedCarts NeatUI_Framework cjsLinuxPathCompat; do ln -s "$live/$name" "$profile/mods/$name"; done
 touch "$profile/mods/reset-mods-42_00.txt"
 cat >"$profile/mods/default.txt" <<'LIST'
 VERSION = 1,
 mods
 {
     mod = ZombieBuddy,
+    mod = NeatUI_Framework,
+    mod = SaucedCarts,
     mod = cjsLinuxPathCompat,
     mod = cjsDiskStorage,
     mod = DiskProbe,
@@ -42,6 +44,9 @@ timeout 240 xvfb-run -a -s '-screen 0 1024x768x24 +extension GLX' bash -eu -c '
     trap "kill $pid 2>/dev/null || true" EXIT
     while kill -0 "$pid" 2>/dev/null; do
         if grep -q "DISKPROBE $2" "$1/console.txt" 2>/dev/null; then
+            if [[ "$2" == PASS ]] && command -v import >/dev/null; then
+                import -window root "$1/terminal.png"
+            fi
             grep DISKPROBE "$1/console.txt"
             exit 0
         fi

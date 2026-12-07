@@ -2,14 +2,16 @@
 
 Store carried items on removable disks in single-player Project Zomboid. Each Disk Drive Terminal holds up to eight disks. You can eject a disk and open its contents in another drive in the same save.
 
-Enable ZombieBuddy and CJS Disk Storage (`cjsDiskStorage`). The mod ships its Java component in the `42.22/` payload.
+Enable ZombieBuddy, NeatUI Framework (`NeatUI_Framework`) and CJS Disk Storage (`cjsDiskStorage`). The mod ships its Java component in the `42.22/` payload.
 
 ## Use a drive
 
 1. Open the Electrical handcraft recipes. A Disk Drive Terminal takes 6 Scrap Electronics, 2 Electrical Wire and 2 Steel Sheets. Craft at least one storage disk as well.
 2. Drop the drive on the ground. Stay on the same floor within two tiles, then right-click its tile and choose **Open disk drive**.
-3. With the terminal open, right-click a disk in your inventory and choose **Insert disk**. Use **Next slot** to select the destination, then right-click carried items and choose **Deposit selected into slot**.
-4. Search the list across all mounted disks. Each result shows its source slot. Select a result and enter a quantity, then choose **Withdraw** to take items or **Move to slot** to transfer them to the selected destination. **Eject** returns the selected disk to your inventory.
+3. In **Carried inventory** on the left, double-click a disk to insert it. Use **Next slot** to choose the destination disk, then double-click an eligible carried item to deposit it. You can also select a row and choose **Deposit / insert**.
+4. In **Disk storage** on the right, each row shows its source slot and stored count. Enter the quantity you want, then double-click the row or select it and choose **Withdraw**. To move items between disks, choose the destination with **Next slot**, select the source row and choose **Move to slot**. **Eject** returns the selected disk to your inventory.
+
+The left pane includes worn gear and the contents of carried containers, including worn backpacks and equipped Sauced Carts shopping carts. Search for a container by name to see what it holds. Each pane has its own search and sort controls. Search by item name, type ID, category or source (such as `Slot 2`). Sort either pane by name, category or individual item weight, and sort disk storage by count. **Asc** and **Desc** switch the sort direction.
 
 Each physical disk weighs 0.15 when empty or full. A carried disk has no container panel or contents preview. Vanilla and modded items share the same capacity rules. Withdrawals stop when your inventory runs out of room. Before depositing an item, unequip it, detach it, clear its favorite flag and empty it if it is a bag. Food, animals, disks and drives are excluded.
 

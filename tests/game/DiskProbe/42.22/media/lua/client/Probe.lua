@@ -75,30 +75,62 @@ Events.OnGameBoot.Add(function()
                     local start=getTimestampMs()
                     ui=D.open(p,drive)
                     assert(ui)
-                    ui:scan()
+                    ui.right:step()
                     print("DISKPROBE terminal open ms="..(getTimestampMs()-start))
+                    local bag=assert(inv:AddItem("Base.Bag_NormalHikingBag"))
+                    p:setWornItem(ItemBodyLocation.BACK,bag)
+                    local cart=assert(inv:AddItem("SaucedCarts.ShoppingCart"))
+                    p:setPrimaryHandItem(cart)
+                    local needle=assert(cart:getInventory():AddItem("Base.Needle"))
+                    local nail=assert(bag:getInventory():AddItem("Base.Nails"))
+                    ui.left:reload()
+                    while ui.left.pending do ui.left:step() end
+                    local seen={}
+                    for _,e in ipairs(ui.left.results) do seen[e.item]=e.source end
+                    assert(seen[cart]=="Equipped" and seen[bag]=="Equipped")
+                    assert(seen[nail]==bag:getDisplayName() and seen[needle]==cart:getDisplayName())
+                    ui.left.search:setText("Base.Needle")
+                    ui.left:reload()
+                    while ui.left.pending do ui.left:step() end
+                    assert(#ui.left.results==1 and ui.left.results[1].item==needle)
+                    ui.left.itemPool[1]:onMouseDown()
+                    ui:deposit()
+                    assert(not cart:getInventory():contains(needle))
                     local synthetic=D.disk(slots[1])
                     for i=1,20000 do
                         L.add(synthetic,"search"..i,{name="Fixture "..i,kind="DiskProbe.Contact",weight=1},1)
                     end
+                    ui.right.order="weight"
+                    ui.right.descending=true
+                    ui.right:reload()
+                    ui.right:step()
+                    assert(#ui.right.dataSource>0,"empty pane during broad query")
+                    local peak=0
+                    while ui.right.pending do
+                        local t=getTimestampMs()
+                        ui.right:step()
+                        peak=math.max(peak,getTimestampMs()-t)
+                    end
+                    for i=2,#ui.right.results do assert(ui.right.results[i-1].weight>=ui.right.results[i].weight) end
+                    print("DISKPROBE broad sort rows="..#ui.right.results.." max batch ms="..peak)
                     for attempt=1,3 do
-                        ui.search:setText("fixture 20000")
+                        ui.right.search:setText("fixture 20000")
                         ui:refresh()
                         local steps,peak=0,0
-                        while ui.scanning do
+                        while ui.right.pending do
                             local t=getTimestampMs()
-                            ui:scan()
+                            ui.right:step()
                             peak=math.max(peak,getTimestampMs()-t)
                             steps=steps+1
                         end
-                        assert(steps>=200 and #ui.list.items==1)
+                        assert(steps>=200 and #ui.right.results==1)
                         print("DISKPROBE 20000 distinct late search steps="..steps.." max batch ms="..peak)
                     end
                     for i=1,20000 do L.remove(synthetic,"search"..i,1) end
-                    ui.search:setText("contact")
+                    ui.right.search:setText("contact")
                     ui:refresh()
-                    ui:scan()
-                    assert(#ui.list.items==1 and ui.list.items[1].item.key==bulkKey)
+                    ui.right:step()
+                    assert(#ui.right.results==1 and ui.right.results[1].key==bulkKey)
                     ui:close()
                     local recipe=assert(getScriptManager():getCraftRecipe("CJSDigital.MakeDisk256"))
                     for _,step in ipairs({{256,2},{1024,4},{4096,6},{16384,8}}) do

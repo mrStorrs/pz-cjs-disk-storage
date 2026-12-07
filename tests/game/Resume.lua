@@ -28,8 +28,8 @@ Events.OnGameStart.Add(function()
     local row=contents.rows[key]
     assert(row.count==16384000 and contents.used==contents.capacity)
     local ui=D.open(p,second)
-    ui:scan()
-    ui.list.selected=1
+    ui.right:step()
+    ui.right.selected=ui.right.results[1]
     ui.quantity:setText("128")
     ui:transfer(false)
     assert(ui.job)
@@ -59,7 +59,17 @@ Events.OnGameStart.Add(function()
             index,started,readyTick=index+1,false,nil
             if index>#stages then
                 Events.OnTick.Remove(upgrade)
-                print("DISKPROBE PASS restart, interrupted withdrawal and three gem upgrades")
+                assert(not D.insert(p,second,inv:getFirstTypeRecurse("CJSDigital.Disk256")))
+                local preview=D.open(p,second)
+                local frames=0
+                local function verifyRender()
+                    frames=frames+1
+                    if frames<12 then return end
+                    Events.OnPostRender.Remove(verifyRender)
+                    assert(preview.left.itemPool[1]:isVisible() and preview.right.itemPool[1]:isVisible())
+                    print("DISKPROBE PASS restart, interrupted withdrawal, three gem upgrades and rendered terminal")
+                end
+                Events.OnPostRender.Add(verifyRender)
             end
             return
         end

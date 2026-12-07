@@ -86,6 +86,7 @@ function D.deposit(player, disk, item)
     L.add(disk, key, {kind=kind, name=item:getDisplayName(), weight=weight, bulk=bulk}, 1)
     inv:Remove(item)
     cjsDiskRetire(item)
+    return nil,key
 end
 
 function D.withdraw(player, disk, key, requested)
