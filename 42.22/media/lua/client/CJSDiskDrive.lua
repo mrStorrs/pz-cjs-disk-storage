@@ -1,0 +1,103 @@
+require "CJSDiskLedger"
+local L = CJSDiskLedger
+local D = {}
+CJSDiskDrive = D
+D.type = "CJSDigital.Drive"
+local tiers = {128,256,512,1024,4096,16384,65536}
+D.capacity = {}
+for _, tier in ipairs(tiers) do D.capacity["CJSDigital.Disk"..tier] = tier end
+
+local function records()
+    return ModData.getOrCreate("cjsDiskStorage.v1")
+end
+
+function D.slots(drive)
+    local data = drive:getModData()
+    if not data.diskSlots then data.diskSlots = {} end
+    return data.diskSlots
+end
+
+function D.disk(id)
+    return records()[id]
+end
+
+function D.near(player, drive)
+    local world = drive:getWorldItem()
+    if not world or world:getObjectIndex() < 0 then return false end
+    local sq = world:getSquare()
+    return sq and player:getZ() == sq:getZ() and player:getSquare():DistToProper(sq) <= 2
+end
+
+function D.insert(player, drive, item)
+    local slots = D.slots(drive)
+    local capacity = D.capacity[item:getFullType()]
+    if not capacity or item:getOutermostContainer() ~= player:getInventory() then return "Disk is outside your inventory." end
+    if #slots >= 8 then return "All eight slots are occupied." end
+    if player:isEquipped(item) or player:isAttachedItem(item) then return "Unequip this disk first." end
+    local ok,shell = pcall(cjsDiskEncode,item,false)
+    if not ok or not shell then return "Could not preserve the disk casing." end
+    local all = records()
+    local id = item:getModData().diskKey
+    if id and not all[id] then return "Disk record is unavailable." end
+    if id and all[id].shell then return "Disk is already mounted." end
+    if not id then
+        all.sequence = (all.sequence or 0) + 1
+        id = "disk"..all.sequence
+        all[id] = L.create(capacity * 1000000)
+    end
+    all[id].shell = shell
+    table.insert(slots, id)
+    item:getContainer():Remove(item)
+    drive:getWorldItem():flagForHotSave()
+end
+
+function D.eject(player, drive, index)
+    local slots = D.slots(drive)
+    local disk = D.disk(slots[index])
+    if not disk then return "Disk record is unavailable." end
+    local ok,item = pcall(cjsDiskDecode,disk.shell)
+    if not ok or not item then return "Could not restore the disk casing." end
+    item:getModData().diskKey = slots[index]
+    if not player:getInventory():AddItem(item) then return "Could not eject disk." end
+    table.remove(slots, index)
+    disk.shell = nil
+    drive:getWorldItem():flagForHotSave()
+end
+
+function D.deposit(player, disk, item)
+    local kind = item:getFullType()
+    if kind == D.type or D.capacity[kind] or instanceof(item,"Food") or instanceof(item,"AnimalInventoryItem") then
+        return "This item cannot be stored on disk."
+    end
+    if instanceof(item,"InventoryContainer") and not item:getInventory():isEmpty() then
+        return "Empty this bag before storing it."
+    end
+    local inv = item:getContainer()
+    if not inv or item:getOutermostContainer() ~= player:getInventory() or
+        player:isEquipped(item) or player:isAttachedItem(item) or item:isFavorite() then return "Unequip or unfavorite the item first." end
+    local weight = math.floor(item:getUnequippedWeight() * 1000000 + 0.5)
+    if weight < 0 or L.fit(disk, weight, 1) < 1 then return "Disk is full." end
+    local bulk = instanceof(item,"ComboItem") and not instanceof(item,"DrainableComboItem") and not item:hasModData()
+    local ok, key = pcall(cjsDiskEncode, item, bulk)
+    if not ok or not key then return "Cannot preserve this item on disk." end
+    L.add(disk, key, {kind=kind, name=item:getDisplayName(), weight=weight, bulk=bulk}, 1)
+    inv:Remove(item)
+    cjsDiskRetire(item)
+end
+
+function D.withdraw(player, disk, key, requested)
+    local row = disk.rows[key]
+    if not row then return 0 end
+    local inv = player:getInventory()
+    local done = 0
+    for i=1,math.min(requested,row.count,64) do
+        local ok, item = pcall(cjsDiskDecode, key)
+        if not ok or not item or item:getFullType() ~= row.kind then break end
+        if not inv:hasRoomFor(player,item) then break end
+        if row.bulk then item:setID(instanceItem(row.kind):getID()) end
+        if not inv:AddItem(item) then break end
+        L.remove(disk,key,1)
+        done = done + 1
+    end
+    return done
+end

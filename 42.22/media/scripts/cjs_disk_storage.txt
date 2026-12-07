@@ -1,0 +1,245 @@
+module CJSDigital
+{
+    imports { Base }
+
+    model CJSDSDisk128
+    {
+        mesh = CJSDSDisk128,
+        texture = CJSDSDisk128,
+        scale = 1.0,
+    }
+    item Disk128
+    {
+        DisplayCategory = Electronics,
+        ItemType = base:normal,
+        Weight = 0.15,
+        Icon = CJSDSDisk128,
+        WorldStaticModel = CJSDSDisk128,
+    }
+    craftRecipe MakeDisk128
+    {
+        category = Electrical,
+        time = 80,
+        Tags = InHandCraft,
+        inputs
+        {
+            item 2 [Base.ElectronicsScrap],
+            item 1 [Base.ElectricWire],
+        }
+        outputs
+        {
+            item 1 CJSDigital.Disk128,
+        }
+    }
+
+    model CJSDSDisk256
+    {
+        mesh = CJSDSDisk256,
+        texture = CJSDSDisk256,
+        scale = 1.0,
+    }
+    item Disk256
+    {
+        DisplayCategory = Electronics,
+        ItemType = base:normal,
+        Weight = 0.15,
+        Icon = CJSDSDisk256,
+        WorldStaticModel = CJSDSDisk256,
+    }
+    craftRecipe MakeDisk256
+    {
+        category = Electrical,
+        time = 80,
+        Tags = InHandCraft,
+        inputs
+        {
+            item 5 [Base.ElectronicsScrap],
+            item 1 [Base.ElectricWire],
+        }
+        outputs
+        {
+            item 1 CJSDigital.Disk256,
+        }
+    }
+
+    model CJSDSDisk512
+    {
+        mesh = CJSDSDisk512,
+        texture = CJSDSDisk512,
+        scale = 1.0,
+    }
+    item Disk512
+    {
+        DisplayCategory = Electronics,
+        ItemType = base:normal,
+        Weight = 0.15,
+        Icon = CJSDSDisk512,
+        WorldStaticModel = CJSDSDisk512,
+    }
+    craftRecipe MakeDisk512
+    {
+        category = Electrical,
+        time = 80,
+        Tags = InHandCraft,
+        inputs
+        {
+            item 8 [Base.ElectronicsScrap],
+            item 1 [Base.ElectricWire],
+        }
+        outputs
+        {
+            item 1 CJSDigital.Disk512,
+        }
+    }
+
+    model CJSDSDisk1024
+    {
+        mesh = CJSDSDisk1024,
+        texture = CJSDSDisk1024,
+        scale = 1.0,
+    }
+    item Disk1024
+    {
+        DisplayCategory = Electronics,
+        ItemType = base:normal,
+        Weight = 0.15,
+        Icon = CJSDSDisk1024,
+        WorldStaticModel = CJSDSDisk1024,
+    }
+    craftRecipe MakeDisk1024
+    {
+        category = Electrical,
+        time = 80,
+        Tags = InHandCraft,
+        inputs
+        {
+            item 11 [Base.ElectronicsScrap],
+            item 1 [Base.ElectricWire],
+        }
+        outputs
+        {
+            item 1 CJSDigital.Disk1024,
+        }
+    }
+
+    model CJSDSDisk4096
+    {
+        mesh = CJSDSDisk4096,
+        texture = CJSDSDisk4096,
+        scale = 1.0,
+    }
+    item Disk4096
+    {
+        DisplayCategory = Electronics,
+        ItemType = base:normal,
+        Weight = 0.15,
+        Icon = CJSDSDisk4096,
+        WorldStaticModel = CJSDSDisk4096,
+    }
+    craftRecipe MakeDisk4096
+    {
+        category = Electrical,
+        time = 80,
+        Tags = InHandCraft,
+        inputs
+        {
+            item 14 [Base.ElectronicsScrap],
+            item 1 [Base.ElectricWire],
+        }
+        outputs
+        {
+            item 1 CJSDigital.Disk4096,
+        }
+    }
+
+    model CJSDSDisk16384
+    {
+        mesh = CJSDSDisk16384,
+        texture = CJSDSDisk16384,
+        scale = 1.0,
+    }
+    item Disk16384
+    {
+        DisplayCategory = Electronics,
+        ItemType = base:normal,
+        Weight = 0.15,
+        Icon = CJSDSDisk16384,
+        WorldStaticModel = CJSDSDisk16384,
+    }
+    craftRecipe MakeDisk16384
+    {
+        category = Electrical,
+        time = 80,
+        Tags = InHandCraft,
+        inputs
+        {
+            item 17 [Base.ElectronicsScrap],
+            item 1 [Base.ElectricWire],
+        }
+        outputs
+        {
+            item 1 CJSDigital.Disk16384,
+        }
+    }
+
+    model CJSDSDisk65536
+    {
+        mesh = CJSDSDisk65536,
+        texture = CJSDSDisk65536,
+        scale = 1.0,
+    }
+    item Disk65536
+    {
+        DisplayCategory = Electronics,
+        ItemType = base:normal,
+        Weight = 0.15,
+        Icon = CJSDSDisk65536,
+        WorldStaticModel = CJSDSDisk65536,
+    }
+    craftRecipe MakeDisk65536
+    {
+        category = Electrical,
+        time = 80,
+        Tags = InHandCraft,
+        inputs
+        {
+            item 20 [Base.ElectronicsScrap],
+            item 1 [Base.ElectricWire],
+        }
+        outputs
+        {
+            item 1 CJSDigital.Disk65536,
+        }
+    }
+
+    model CJSDSDrive
+    {
+        mesh = CJSDSDrive,
+        texture = CJSDSDrive,
+        scale = 1.0,
+    }
+    item Drive
+    {
+        DisplayCategory = Electronics,
+        ItemType = base:normal,
+        Weight = 3.5,
+        Icon = CJSDSDrive,
+        WorldStaticModel = CJSDSDrive,
+    }
+    craftRecipe MakeDrive
+    {
+        category = Electrical,
+        time = 80,
+        Tags = InHandCraft,
+        inputs
+        {
+            item 6 [Base.ElectronicsScrap],
+            item 2 [Base.ElectricWire],
+            item 2 [Base.SheetMetal],
+        }
+        outputs
+        {
+            item 1 CJSDigital.Drive,
+        }
+    }
+}

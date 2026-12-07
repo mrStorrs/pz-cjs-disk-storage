@@ -1,0 +1,9 @@
+module DiskProbe
+{
+    item Contact
+    {
+        ItemType = base:normal,
+        Weight = 0.005,
+        Icon = Nails,
+    }
+}

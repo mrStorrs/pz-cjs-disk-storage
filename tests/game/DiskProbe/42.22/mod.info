@@ -1,0 +1,5 @@
+name=Disk Probe
+id=DiskProbe
+require=\cjsDiskStorage
+javaJarFile=media/java/Probe.jar
+javaPkgName=com.cjstorrs.diskprobe

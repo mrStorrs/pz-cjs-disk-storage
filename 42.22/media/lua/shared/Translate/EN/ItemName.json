@@ -1,0 +1,10 @@
+{
+  "CJSDigital.Disk128": "Storage Disk 128",
+  "CJSDigital.Disk256": "Storage Disk 256",
+  "CJSDigital.Disk512": "Storage Disk 512",
+  "CJSDigital.Disk1024": "Storage Disk 1K",
+  "CJSDigital.Disk4096": "Storage Disk 4K",
+  "CJSDigital.Disk16384": "Storage Disk 16K",
+  "CJSDigital.Disk65536": "Storage Disk 64K",
+  "CJSDigital.Drive": "Disk Drive Terminal"
+}

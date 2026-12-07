@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(cd "$(dirname "$0")/../.." && pwd)
+game=${PZ_GAME:-'/home/cjstorrs/games/Project Zomboid Linux 42.20.0/game/projectzomboid'}
+live=${PZ_MODS:-'/home/cjstorrs/games/Project Zomboid Linux 42.20.0/user-data/Zomboid/mods'}
+mkdir -p "$root/.build"
+profile=$(mktemp -d "$root/.build/profile.XXXXXX")
+echo "Isolated test profile: $profile"
+mkdir -p "$profile/mods" "$profile/classes"
+cp -r "$root/tests/game/DiskProbe" "$profile/mods/"
+probe="$profile/mods/DiskProbe/42.22"
+mkdir -p "$probe/media/java"
+javac -cp "$game/projectzomboid.jar" -d "$profile/classes" "$root/tests/game/ProbeBridge.java"
+jar cf "$probe/media/java/Probe.jar" -C "$profile/classes" com
+ln -s "$root" "$profile/mods/cjsDiskStorage"
+for name in ZombieBuddy cjsLinuxPathCompat; do ln -s "$live/$name" "$profile/mods/$name"; done
+touch "$profile/mods/reset-mods-42_00.txt"
+cat >"$profile/mods/default.txt" <<'LIST'
+VERSION = 1,
+mods
+{
+    mod = ZombieBuddy,
+    mod = cjsLinuxPathCompat,
+    mod = cjsDiskStorage,
+    mod = DiskProbe,
+}
+maps
+{
+}
+LIST
+grep -E '^(version|termsOfServiceVersion|tutorialDone)=' "$(dirname "$live")/options.ini" >"$profile/options.ini"
+printf 'width=1024\nheight=768\nfullScreen=false\n' >>"$profile/options.ini"
+cd "$game"
+run_game() {
+timeout 240 xvfb-run -a -s '-screen 0 1024x768x24 +extension GLX' bash -eu -c '
+    export ALSOFT_DRIVERS=null
+    ./jre64/bin/java --enable-native-access=ALL-UNNAMED --add-exports=java.base/jdk.internal.misc=ALL-UNNAMED \
+        -Xmx8g -Dzomboid.steam=0 -Djava.library.path=natives/ -Djava.awt.headless=true \
+        -javaagent:ZombieBuddy.jar=policy=allow-all -cp .:projectzomboid.jar zombie.gameStates.MainScreenState \
+        "-cachedir=$1" -nosound -debug >"$1/runtime.log" 2>&1 &
+    pid=$!
+    trap "kill $pid 2>/dev/null || true" EXIT
+    while kill -0 "$pid" 2>/dev/null; do
+        if grep -q "DISKPROBE $2" "$1/console.txt" 2>/dev/null; then
+            grep DISKPROBE "$1/console.txt"
+            exit 0
+        fi
+        if grep -q "Lua((MOD:Disk Probe)).*lua:" "$1/console.txt" 2>/dev/null; then exit 1; fi
+        if grep -q "game loading took" "$1/console.txt" 2>/dev/null; then
+            xdotool mousemove 512 575 mousedown 1
+            sleep 0.4
+            xdotool mouseup 1
+        fi
+        sleep 1
+    done
+    exit 1
+' bash "$profile" "$1"
+}
+run_game SAVED
+mv "$profile/console.txt" "$profile/first-run.log"
+cp "$root/tests/game/Resume.lua" "$probe/media/lua/client/Probe.lua"
+save_name=$(head -1 "$profile/latestSave.ini" | tr -d '\r')
+cp "$profile/mods/default.txt" "$profile/Saves/Sandbox/$save_name/mods.txt"
+run_game PASS
