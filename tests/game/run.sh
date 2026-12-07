@@ -13,7 +13,7 @@ mkdir -p "$probe/media/java"
 javac -cp "$game/projectzomboid.jar" -d "$profile/classes" "$root/tests/game/ProbeBridge.java"
 jar cf "$probe/media/java/Probe.jar" -C "$profile/classes" com
 ln -s "$root" "$profile/mods/cjsDiskStorage"
-for name in ZombieBuddy SaucedCarts NeatUI_Framework cjsLinuxPathCompat; do ln -s "$live/$name" "$profile/mods/$name"; done
+for name in ZombieBuddy SaucedCarts NeatUI_Framework Neat_Crafting cjsLinuxPathCompat; do ln -s "$live/$name" "$profile/mods/$name"; done
 touch "$profile/mods/reset-mods-42_00.txt"
 cat >"$profile/mods/default.txt" <<'LIST'
 VERSION = 1,
@@ -21,6 +21,7 @@ mods
 {
     mod = ZombieBuddy,
     mod = NeatUI_Framework,
+    mod = Neat_Crafting,
     mod = SaucedCarts,
     mod = cjsLinuxPathCompat,
     mod = cjsDiskStorage,
@@ -30,6 +31,7 @@ maps
 {
 }
 LIST
+if [[ ${PZ_TEST_VANILLA:-0} == 1 ]]; then sed -i '/mod = Neat_Crafting,/d' "$profile/mods/default.txt"; fi
 grep -E '^(version|termsOfServiceVersion|tutorialDone|fontSize)=' "$(dirname "$live")/options.ini" >"$profile/options.ini"
 printf 'width=1024\nheight=768\nfullScreen=false\nshowSurvivalGuide=false\n' >>"$profile/options.ini"
 cd "$game"

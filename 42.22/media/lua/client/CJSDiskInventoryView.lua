@@ -102,6 +102,7 @@ local function carried(player)
         if instanceof(item,"InventoryContainer") then
             queue[#queue+1]={container=item:getInventory(),name=name}
         end
+        if D.hidden(item:getFullType()) then return end
         local equipped=player:isEquipped(item) or player:isAttachedItem(item)
         return {item=item,name=name,kind=item:getFullType(),texture=item:getTex(),count=1,
             weight=item:getUnequippedWeight(),source=equipped and "Equipped" or source.name}
@@ -118,6 +119,7 @@ local function stored(panel)
         if not key then slot,index=slot+1,1 return end
         index=index+1
         local row=disk.rows[key]
+        if D.hidden(row.kind) then return end
         return {key=key,disk=disk,index=slot,name=row.name,kind=row.kind,count=row.count,
             weight=row.weight/1000000,source="Slot "..slot}
     end

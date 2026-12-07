@@ -15,7 +15,7 @@ In **Carried inventory**, matching items with the same type and display name sha
 
 The left pane includes worn gear and the contents of carried containers, including worn backpacks and equipped Sauced Carts shopping carts. Search for a container by name to see what it holds. Each pane has its own search and sort controls. Search by item name, type ID, category or source (such as `Slot 2`). Sort either pane by name, category or individual item weight, and sort disk storage by count. **Asc** and **Desc** switch the sort direction. Drag the grip in the lower-right corner of the translucent terminal to resize it. In compact windows, the sort menu includes direction and the **Actions** menu holds the transfer and crafting commands.
 
-Each physical disk weighs 0.15 when empty or full. A carried disk has no container panel or contents preview. Vanilla and modded items share the same capacity rules. Withdrawals stop when your inventory runs out of room. Before depositing an item, unequip it, detach it, clear its favorite flag and empty it if it is a bag. Food, animals, disks and drives are excluded.
+Each physical disk weighs 0.15 when empty or full. A carried disk has no container panel or contents preview. Vanilla and modded items share the same capacity rules. Withdrawals stop when your inventory runs out of room. Before depositing an item, unequip it, detach it, clear its favorite flag and empty it if it is a bag. Food, animals, disks and drives are excluded from deposits. The terminal also hides keys, key rings and TransmogDE items in both panes and excludes them from deposits and disk crafting.
 
 ## Craft a storage disk
 
@@ -32,7 +32,9 @@ Upgrade recipes take loose gems. To reuse a disk containing items, move its cont
 
 ## Craft with stored items
 
-Choose **Recipes**, select a handcraft recipe and leave its window open. In the terminal, choose **Stage recipe** to withdraw missing eligible ingredients from the mounted disks into your inventory, up to 64 items per pass. Finish crafting in the recipe window. Staged items stay in your inventory if you change your mind.
+Choose **Crafting** in the terminal (under **Actions** in a compact window). The handcraft window uses the drive as a lit crafting surface. Once the ingredient list refreshes, select a recipe and craft as usual. This also works with Neat Craft. Stay within two tiles on the same floor and keep the crafting window open while queued crafts run.
+
+Each craft draws its selected ingredients from accessible containers and mounted disks. Leave room in your inventory for the disk items the craft needs. The window previews a limited number of stored items of each type, based on the largest amount a single recipe needs. **MAX** can therefore show fewer crafts than your disks can supply. Craft another batch after the list refreshes.
 
 ## Rebuild the Java component
 

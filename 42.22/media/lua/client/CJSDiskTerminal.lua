@@ -253,12 +253,8 @@ local function layout(p)
         {"Deposit / insert",function(s) s:deposit(false) end},
         {"Next slot",Panel.cycle},{"Eject",Panel.eject},{"Quantity"},
         {"Withdraw",function(s) s:transfer(false) end},{"Move to slot",function(s) s:transfer(true) end},
-        {"Recipes",function(s) if s:ready() then ISEntityUI.OpenHandcraftWindow(s.player,nil,"*",false) end end},
-        {"Stage recipe",function(s)
-            if not s.job and s:ready() then
-                local job,err=D.craftJob(s.player,s.drive)
-                s.job,s.message=job,err or "Finding recipe ingredients..."
-            end
+        {"Crafting",function(s)
+            if s:ready() and not s.job then D.openCrafting(s.player,s.drive) end
         end}
     }
     for _,action in ipairs(actions) do

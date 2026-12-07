@@ -67,7 +67,8 @@ Events.OnGameBoot.Add(function()
             assert(D.disk(targetId).rows[bulkKey].count==10000000+remaining)
             local frames={}
             local phase, previous = 1,nil
-            local ui,craftLogic
+            local ui,craftLogic,scrapDisk,scrapKey,originalScrap,surfaceCount
+            local recipeName="CJSDigital.MakeDisk256"
             local reads=0
             local lookup=D.disk
             local function frame()
@@ -223,37 +224,62 @@ Events.OnGameBoot.Add(function()
                     p:setPerkLevelDebug(Perks.Electricity,2)
                     local testDisk=D.disk(slots[1])
                     for n=1,4 do assert(not D.deposit(p,testDisk,inv:AddItem("Base.ElectronicsScrap"))) end
-                    for n=1,2 do inv:AddItem("Base.ElectricWire") end
-                    ISEntityUI.OpenHandcraftWindow(p,nil,"*",true,recipe)
-                    local window=ISEntityUI.GetWindowInstance(0,"HandcraftWindow")
-                    local stage,err=D.craftJob(p,drive)
-                    assert(stage,tostring(err))
-                    local done,message
-                    for step=1,100 do
-                        done,message=stage()
-                        if done then break end
+                    scrapDisk=testDisk
+                    for key,row in pairs(testDisk.rows) do
+                        if row.kind=="Base.ElectronicsScrap" then scrapKey,originalScrap=key,row.count break end
                     end
-                    assert(done and inv:getItemCountRecurse("Base.ElectronicsScrap")>=2,tostring(message))
-                    print("DISKPROBE craft "..message)
-                    craftLogic=window.handCraftPanel.logic
+                    assert(originalScrap==4)
+                    getGameTime():setTimeOfDay(0)
+                    for n=1,2 do inv:AddItem("Base.ElectricWire") end
+                    assert(D.hidden("Base.CarKey") and D.hidden("Base.KeyRing") and D.hidden("TransmogDE.Hide_Everything"))
+                    assert(not D.hidden("Base.ElectronicsScrap"))
+                    local window=assert(D.openCrafting(p,drive))
+                    craftLogic=(window.HandCraftPanel or window.handCraftPanel).logic
+                    craftLogic:setRecipe(recipe)
+                    assert(craftLogic:getIsoObject()==drive:getWorldItem())
+                    return
+                end
+                if craftLogic then
+                    local recipe=getScriptManager():getCraftRecipe(recipeName)
+                    craftLogic:setRecipe(recipe)
+                    if not craftLogic:canCharacterPerformRecipe(recipe) then return end
+                    assert(inv:getItemCountRecurse("Base.ElectronicsScrap")==0,"browsing withdrew disk items")
+                    local window=ISEntityUI.GetWindowInstance(0,"HandcraftWindow")
+                    if window.HandCraftPanel then
+                        window.HandCraftPanel.craftActionPanel:onCraftButtonClick()
+                    else
+                        assert(#ISEntityUI.HandcraftStartMultiple(p,craftLogic,false,1,true)==1)
+                    end
+                    craftLogic=nil
+                    print("DISKPROBE queued "..recipeName.." using disk ingredients")
+                    return
+                end
+                if not previous then
+                    if inv:getItemCountRecurse("CJSDigital.Disk256")==0 then return end
+                    if not surfaceCount then
+                        assert(not scrapDisk.rows[scrapKey],"craft did not consume four disk scrap")
+                        for n=1,4 do assert(not D.deposit(p,scrapDisk,inv:AddItem("Base.ElectronicsScrap"))) end
+                        local marked=inv:AddItem("Base.ElectronicsScrap")
+                        marked:getModData().probeIngredient=true
+                        local err,key=D.deposit(p,scrapDisk,marked)
+                        assert(not err and key)
+                        scrapKey=key
+                        local window=ISEntityUI.GetWindowInstance(0,"HandcraftWindow")
+                        craftLogic=(window.HandCraftPanel or window.handCraftPanel).logic
+                        recipeName="DiskProbe.DriveSurface"
+                        surfaceCount=inv:getItemCountRecurse("Base.Nails")
+                        return
+                    end
+                    if inv:getItemCountRecurse("Base.Nails")<=surfaceCount then return end
+                    assert(not scrapDisk.rows[scrapKey],"surface craft did not consume disk scrap")
+                    print("DISKPROBE surface recipe completed at midnight")
+                    ISEntityUI.GetWindowInstance(0,"HandcraftWindow"):close()
                     assert(not D.eject(p,drive,1))
                     local carried=inv:getFirstTypeRecurse("CJSDigital.Disk16384")
                     assert(carried and not instanceof(carried,"InventoryContainer"))
                     getPlayerInventory(0):setVisible(true)
                     D.disk=function(id) reads=reads+1 return lookup(id) end
                     setGameSpeed(1)
-                end
-                if craftLogic and #frames==45 then
-                    local items=inv:getItems()
-                    for i=0,items:size()-1 do
-                        local item=items:get(i)
-                        if item:getFullType()=="Base.ElectronicsScrap" or item:getFullType()=="Base.ElectricWire" then
-                            craftLogic:offerInputItem(item)
-                        end
-                    end
-                    local actions=ISEntityUI.HandcraftStartMultiple(p,craftLogic,false,1,true)
-                    assert(actions and #actions==1,"could not queue normal craft; possible="..craftLogic:getPossibleCraftCount(true).." scrap="..inv:getItemCountRecurse("Base.ElectronicsScrap").." wire="..inv:getItemCountRecurse("Base.ElectricWire"))
-                    craftLogic=nil
                 end
                 local now=getTimestampMs()
                 if #frames%15==0 then getPlayerInventory(0).inventoryPane:refreshContainer() end
@@ -274,6 +300,7 @@ Events.OnGameBoot.Add(function()
                         assert(inv:getItemCountRecurse("Base.ElectronicsScrap")==0,"scrap not consumed")
                         assert(inv:getItemCountRecurse("Base.ElectricWire")==0,"wire not consumed")
                         print("DISKPROBE crafted 256 disk at Electrical 2 and checked all four skill gates")
+                        getGameTime():setTimeOfDay(12)
                         diskProbeSave()
                         print("DISKPROBE SAVED")
                         return

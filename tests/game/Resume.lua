@@ -6,6 +6,7 @@ Events.OnMainMenuEnter.Add(function()
     end
 end)
 Events.OnGameStart.Add(function()
+    getGameTime():setTimeOfDay(12)
     local p,D,L = getPlayer(),CJSDiskDrive,CJSDiskLedger
     local objects=p:getSquare():getWorldObjects()
     local drive
@@ -85,8 +86,9 @@ Events.OnGameStart.Add(function()
         end
         if tick<readyTick then return end
         local recipe=getScriptManager():getCraftRecipe("CJSDigital.MakeDisk"..step[2])
-        local logic=window.handCraftPanel.logic
-        window.handCraftPanel:updateContainers(true)
+        local panel=window.HandCraftPanel or window.handCraftPanel
+        local logic=panel.logic
+        panel:updateContainers(true)
         logic:setRecipe(recipe)
         local items=inv:getItems()
         for n=0,items:size()-1 do

@@ -48,6 +48,7 @@ function D.insert(player, drive, item)
     all[id].shell = shell
     table.insert(slots, id)
     item:getContainer():Remove(item)
+    L.revision=L.revision+1
     drive:getWorldItem():flagForHotSave()
 end
 
@@ -64,12 +65,23 @@ function D.eject(player, drive, index)
     table.remove(slots, index)
     disk.shell = nil
     if empty then records()[id] = nil end
+    L.revision=L.revision+1
     drive:getWorldItem():flagForHotSave()
+end
+
+local hiddenTypes={}
+function D.hidden(kind)
+    if hiddenTypes[kind]==nil then
+        local script=getScriptManager():FindItem(kind)
+        hiddenTypes[kind]=(kind=="Base.CarKey" or kind:match("^Base%.KeyRing") or kind:match("^TransmogDE%.")) or
+            (script and (script:getItemType()==ItemType.KEY or script:getItemType()==ItemType.KEY_RING or script:hasTag(ItemTag.KEY_RING))) or false
+    end
+    return hiddenTypes[kind]
 end
 
 function D.deposit(player, disk, item)
     local kind = item:getFullType()
-    if kind == D.type or D.capacity[kind] or instanceof(item,"Food") or instanceof(item,"AnimalInventoryItem") then
+    if D.hidden(kind) or kind == D.type or D.capacity[kind] or instanceof(item,"Food") or instanceof(item,"AnimalInventoryItem") then
         return "This item cannot be stored on disk."
     end
     if instanceof(item,"InventoryContainer") and not item:getInventory():isEmpty() then

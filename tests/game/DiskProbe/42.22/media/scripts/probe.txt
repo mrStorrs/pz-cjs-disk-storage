@@ -6,4 +6,20 @@ module DiskProbe
         Weight = 0.001,
         Icon = Nails,
     }
+    craftRecipe DriveSurface
+    {
+        category = Electrical,
+        timedAction = MakingElectrical,
+        time = 10,
+        Tags = AnySurfaceCraft,
+        OnTest = DiskProbeRecipes.markedScrap,
+        inputs
+        {
+            item 1 [Base.ElectronicsScrap],
+        }
+        outputs
+        {
+            item 1 Base.Nails,
+        }
+    }
 }
