@@ -5,6 +5,7 @@ require "CJSDiskInventoryView"
 require "ISUI/ISContextMenu"
 require "neatui_framework/ui/ni_squarebutton"
 require "ISUI/ISTextEntryBox"
+require "neatui_framework/neattool/neattool_3patch"
 local D, L = CJSDiskDrive, CJSDiskLedger
 local Panel = ISPanel:derive("CJSDiskTerminal")
 local active
@@ -12,7 +13,11 @@ local active
 local TextButton=NI_SquareButton:derive("CJSDiskTextButton")
 
 function TextButton:render()
-    NI_SquareButton.render(self)
+    local shade=self.pressed and 0.35 or self:isMouseOver() and 0.65 or 0.48
+    local p=self.target
+    if not NeatTool.ThreePatch.drawHorizontal(self,0,0,self.width,self.height,p.capLeft,p.capMiddle,p.capRight,1,shade,shade,shade) then
+        NI_SquareButton.render(self)
+    end
     self:drawTextCentre(self.title,self.width/2,(self.height-getTextManager():getFontHeight(UIFont.Small))/2,0.95,0.97,0.96,1,UIFont.Small)
 end
 
@@ -24,17 +29,8 @@ function SlotButton:render()
     if self.selected and self.buttonBorderTexture then
         self:drawTextureScaled(self.buttonBorderTexture,0,0,self.width,self.height,1,0.44,0.88,1)
     end
-    local y=self.compact and 2 or math.floor((self.height-self.fontHeight)/2)
-    local x=8
-    if self.diskIcon then
-        self:drawTextureScaledAspect(self.diskIcon,x,self.compact and y or math.floor((self.height-20)/2),20,20,1,1,1,1)
-        x=x+24
-    end
-    self:drawText(self.slotText,x,y,1,1,1,1,UIFont.Small)
-    if self.compact then
-        self:drawTextCentre(self.usage,self.width/2,self.height-self.fontHeight-3,0.96,0.97,0.98,1,UIFont.Small)
-    else
-        self:drawTextRight(self.usage,self.width-8,y,0.96,0.97,0.98,1,UIFont.Small)
+    if self.showUsage then
+        self:drawText(self.usage,self.width+3,(self.height-self.fontHeight)/2,0.9,0.9,0.9,1,UIFont.Small)
     end
 end
 
@@ -84,10 +80,12 @@ function Panel:updateLabel()
             b.capacity=capacity
             b.diskIcon=capacity and getTexture(string.format("media/textures/Item_CJSDSDisk%d.png",capacity/1000000)) or nil
         end
+        b:setIcon(b.diskIcon)
         local percent=mounted and math.floor(100*mounted.used/capacity)
         if percent~=b.percent or not b.usage then
             b.percent=percent
             b.usage=percent and (percent.."%") or "-"
+            b.tooltip=percent and ("Slot "..index.."  "..b.usage.." full") or ("Slot "..index.."  Empty")
             if percent then
                 local color=slotColors[percent>=95 and 3 or percent>=75 and 2 or 1]
                 b:setActiveColor(color[1],color[2],color[3])
@@ -126,10 +124,14 @@ function Panel:prerender()
         if self.right.pending then self.right:step() end
     end
     local mid=math.floor(self.width/2)
-    self:drawRect(1,1,self.width-2,self.headingY-12,0.8,0.10,0.15,0.16)
-    self:drawText("Disk drive terminal",16,10,0.93,0.96,0.96,1,UIFont.Medium)
-    self:drawTextRight(self.label,self.labelRight,self.labelY,0.7,0.83,0.83,1,UIFont.Small)
-    self:drawRect(12,self.headingY-10,self.width-24,1,0.7,0.34,0.47,0.48)
+    if self.titleSkin then
+        self.titleSkin:render(self:getAbsoluteX(),self:getAbsoluteY(),self.width,self.titleHeight,0.08,0.08,0.08,0.84)
+    else
+        self:drawRect(0,0,self.width,self.titleHeight,0.84,0.08,0.08,0.08)
+    end
+    self:drawText(self.titleText,12,8,0.93,0.96,0.96,1,UIFont.Medium)
+    self:drawTextRight(self.label,self.labelRight,self.labelY,0.85,0.85,0.85,1,UIFont.Small)
+    self:drawRect(12,self.headingY-10,self.width-24,1,0.7,0.36,0.36,0.36)
     self:drawRect(mid,self.headingY,1,self.footerY-self.headingY-12,0.6,0.34,0.47,0.48)
     self:drawText("Carried inventory",16,self.headingY,0.89,0.92,0.93,1,UIFont.Medium)
     self:drawText("Disk storage",mid+14,self.headingY,0.89,0.92,0.93,1,UIFont.Medium)
@@ -277,18 +279,27 @@ local function layout(p)
     local tm=getTextManager()
     local small,medium=tm:getFontHeight(UIFont.Small),tm:getFontHeight(UIFont.Medium)
     p.controlH=math.max(32,small+12)
-    p.headingY=math.max(medium,p.controlH)+23
-    p.labelRight=w-widthFor("Close")-30
-    p.labelY=14
-    if p.labelRight-widthFor("Slot 8 of 8     16384.000 / 16384 weight")<tm:MeasureStringX(UIFont.Medium,"Disk drive terminal")+24 then
-        p.labelRight,p.labelY=w-16,p.headingY-4
-        p.headingY=p.headingY+small+8
+    local size=math.max(22,math.min(32,small+4))
+    local gap=3
+    local closeWidth=widthFor("Close")
+    p.titleText="Disk drive terminal"
+    local function slotStart() return 22+tm:MeasureStringX(UIFont.Medium,p.titleText) end
+    local right=w-closeWidth-24
+    if slotStart()+8*(size+gap)>right then p.titleText="Disk drive" end
+    if slotStart()+8*(size+gap)>right then p.titleText="" end
+    local start=slotStart()
+    size=math.min(size,math.floor((right-start)/8)-gap)
+    local percentWidth=tm:MeasureStringX(UIFont.Small,"100%")+6
+    local showUsage=start+8*(size+gap+percentWidth)<=right
+    local pitch=size+gap+(showUsage and percentWidth or 0)
+    local usedWidth=tm:MeasureStringX(UIFont.Small,"Slot 8 of 8     65536.000 / 65536 weight")
+    p.titleHeight=math.max(size,medium,p.controlH)+12
+    p.labelRight,p.labelY=right,8
+    p.headingY=p.titleHeight+8
+    if start+8*pitch+usedWidth+8>right then
+        p.labelRight,p.labelY=w-16,p.titleHeight+2
+        p.headingY=p.headingY+small+4
     end
-    local slotGap=4
-    local slotMin=44+tm:MeasureStringX(UIFont.Small,"8100%")
-    local slotWidth=math.floor((w-32-7*slotGap)/8)
-    local compact=slotWidth<slotMin
-    local slotHeight=compact and math.max(20,small)+small+6 or p.controlH
     p.slotButtons={}
     local function selectSlot(panel,b)
         if panel.job or not panel:ready() or not D.slots(panel.drive)[b.index] then return end
@@ -296,18 +307,13 @@ local function layout(p)
         panel:updateLabel()
     end
     for i=1,8 do
-        local x=16+(i-1)*(slotWidth+slotGap)
-        local y=p.headingY
-        local b=SlotButton:new(x,y,slotHeight,nil,p,selectSlot)
+        local b=SlotButton:new(start+(i-1)*pitch,math.floor((p.titleHeight-size)/2),size,nil,p,selectSlot)
         b:initialise()
-        b:setWidth(slotWidth)
-        b.compact=compact
-        b.index,b.slotText,b.fontHeight=i,tostring(i),small
+        b.index,b.fontHeight,b.showUsage=i,small,showUsage
         p:addChild(b)
         p.slotButtons[i]=b
     end
     p:updateLabel()
-    p.headingY=p.headingY+slotHeight+slotGap+4
     p.searchY=p.headingY+medium+10
     p.listY=p.searchY+p.controlH+12
     local gap=8
@@ -358,7 +364,6 @@ local function layout(p)
             p.quantity:setOnlyNumbers(true)
         end
     end
-    local closeWidth=widthFor("Close")
     button(p,w-closeWidth-16,9,closeWidth,"Close",Panel.close)
     local grip=ISResizeWidget:new(w-24,h-24,24,24,p,false)
     grip:initialise()
@@ -383,7 +388,11 @@ function D.open(player,drive)
     p.message="Right-click for quantities. Shift-click to transfer a stack."
     p:initialise()
     p.moveWithMouse=true
-    p.backgroundColor={r=0.065,g=0.084,b=0.093,a=0.80}
+    p.backgroundColor={r=0.08,g=0.08,b=0.08,a=0.80}
+    p.titleSkin=NinePatchTexture.getSharedTexture("media/ui/NeatUI/DefaultPanel/MainTitle_BG.png")
+    p.capLeft=getTexture("media/ui/NeatUI/Button/Button_FULL_L.png")
+    p.capMiddle=getTexture("media/ui/NeatUI/Button/Button_FULL_M.png")
+    p.capRight=getTexture("media/ui/NeatUI/Button/Button_FULL_R.png")
     p.minimumWidth=math.min(w,560)
     p.minimumHeight=math.min(h,410)
     p.layout=layout

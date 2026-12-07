@@ -30,8 +30,8 @@ function Row:render()
     local e = self.entry
     if not e then return end
     local w = self.width
-    if self.view.selected == e then self:drawRect(0,0,w,self.height,0.85,0.15,0.33,0.36)
-    elseif self:isMouseOver() then self:drawRect(0,0,w,self.height,0.65,0.18,0.22,0.24) end
+    if self.view.selected == e then self:drawRect(0,0,w,self.height,0.85,0.30,0.30,0.30)
+    elseif self:isMouseOver() then self:drawRect(0,0,w,self.height,0.65,0.22,0.22,0.22) end
     if e.texture then self:drawTextureScaledAspect(e.texture,5,5,27,27,1,1,1,1) end
     local y=math.floor((self.height-self.view.fontHeight)/2)
     self:drawText(self.title,42,y,0.94,0.95,0.94,1,UIFont.Small)

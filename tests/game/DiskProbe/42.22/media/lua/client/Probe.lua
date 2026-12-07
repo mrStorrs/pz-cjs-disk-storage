@@ -77,6 +77,10 @@ Events.OnGameBoot.Add(function()
                     ui=D.open(p,drive)
                     assert(ui)
                     assert(#ui.slotButtons==8 and ui.slotButtons[1].selected)
+                    for i,b in ipairs(ui.slotButtons) do
+                        assert(b.width==b.height and b.width<=32 and b.y+b.height<=ui.titleHeight)
+                        if i>1 then assert(b.x>=ui.slotButtons[i-1].x+b.width) end
+                    end
                     local second=ui.slotButtons[2]
                     assert(second.diskIcon and second.usage=="100%" and not ui.slotButtons[8].enable)
                     local allRows=ui.right.results
