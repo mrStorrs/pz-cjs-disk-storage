@@ -107,10 +107,27 @@ end
 
 D.fullMessage="Disk is full."
 
+-- Build 42 uses this value for food with no spoilage deadline.
+local neverSpoils=1000000000
+
+local function canAggregateFood(item)
+    if item:hasModData() then
+        -- Vanilla canned food stores its tooltip and display name in mod data.
+        for key,value in pairs(item:getModData()) do
+            if (key~="Tooltip" and key~="customName") or type(value)~="string" then return false end
+        end
+    end
+    return true
+end
+
 function D.deposit(player, disk, item)
     local kind = item:getFullType()
-    if D.hiddenCarried(player,item) or kind == D.type or D.capacity[kind] or instanceof(item,"Food") or instanceof(item,"AnimalInventoryItem") then
+    if D.hiddenCarried(player,item) or kind == D.type or D.capacity[kind] or instanceof(item,"AnimalInventoryItem") then
         return "This item cannot be stored on disk."
+    end
+    local food=instanceof(item,"Food")
+    if food and (item:getOffAge()~=neverSpoils or item:getOffAgeMax()~=neverSpoils) then
+        return "Perishable food cannot be stored on disk."
     end
     if instanceof(item,"InventoryContainer") and not item:getInventory():isEmpty() then
         return "Empty this bag before storing it."
@@ -120,7 +137,8 @@ function D.deposit(player, disk, item)
         player:isEquipped(item) then return "Unequip the item first." end
     local weight = math.floor(item:getUnequippedWeight() * 1000000 + 0.5)
     if weight < 0 or L.fit(disk, weight, 1) < 1 then return D.fullMessage end
-    local bulk = instanceof(item,"ComboItem") and not instanceof(item,"DrainableComboItem") and not item:hasModData()
+    local bulk = food and canAggregateFood(item) or
+        (instanceof(item,"ComboItem") and not instanceof(item,"DrainableComboItem") and not item:hasModData())
     local ok, key = pcall(cjsDiskEncode, item, bulk)
     if not ok or not key then return "Cannot preserve this item on disk." end
     L.add(disk, key, {kind=kind, name=item:getDisplayName(), weight=weight, bulk=bulk}, 1)
