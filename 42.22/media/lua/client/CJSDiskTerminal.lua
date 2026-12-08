@@ -133,7 +133,6 @@ function Panel:prerender()
     self:drawTextRight(self.label,self.labelRight,self.labelY,0.85,0.85,0.85,1,UIFont.Small)
     self:drawRect(12,self.headingY-10,self.width-24,1,0.7,0.36,0.36,0.36)
     self:drawRect(mid,self.headingY,1,self.footerY-self.headingY-12,0.6,0.34,0.47,0.48)
-    self:drawText("Carried inventory",16,self.headingY,0.89,0.92,0.93,1,UIFont.Medium)
     self:drawText("Disk storage",mid+14,self.headingY,0.89,0.92,0.93,1,UIFont.Medium)
     self:drawText(self.message,16,self.height-getTextManager():getFontHeight(UIFont.Small)-9,0.75,0.87,0.86,1,UIFont.Small)
 end
@@ -186,14 +185,15 @@ function Panel:moveSelection(view,version)
                 row=nil
                 budget=budget-1
             elseif view.isCarried then
-                if D.deposit(self.player,target,row.members[memberIndex],slots,slot) then skipped=skipped+1 else total=total+1 end
+                local item=row.members[memberIndex]
+                if (self.bag and item:getContainer()~=self.bag:getInventory()) or D.deposit(self.player,target,item,slots,slot) then skipped=skipped+1 else total=total+1 end
                 memberIndex=memberIndex+1
                 budget=budget-1
             else
                 local member=row.members[memberIndex]
                 if D.disk(slots[member.index])~=member.disk then return true,"Source disk removed." end
                 local wanted=math.min(member.count-moved,budget)
-                local amount=D.withdraw(self.player,member.disk,member.key,wanted)
+                local amount=D.withdraw(self.player,member.disk,member.key,wanted,self.bag)
                 total,moved=total+amount,moved+amount
                 budget=budget-math.max(1,amount)
                 if amount<wanted then skipped=skipped+member.count-moved end
@@ -227,7 +227,7 @@ function Panel:withdraw(quantity,source)
                 budget=budget-1
             else
                 local wanted=math.min(n-total,row.count,budget)
-                local amount=D.withdraw(self.player,part.disk,part.key,wanted)
+                local amount=D.withdraw(self.player,part.disk,part.key,wanted,self.bag)
                 total=total+amount
                 budget=budget-math.max(1,amount)
                 if amount>0 then
@@ -399,7 +399,8 @@ function Panel:deposit(all,entry)
             if not item then break end
             index=index+1
             local err
-            if inserting then err=D.insert(self.player,self.drive,item)
+            if self.bag and item:getContainer()~=self.bag:getInventory() then err="Item moved."
+            elseif inserting then err=D.insert(self.player,self.drive,item)
             else err,lastKey,lastDisk=D.deposit(self.player,disk,item,D.slots(self.drive),slot) end
             if err then lastError=err else total=total+1 end
             if total>0 and not all then break end
@@ -424,7 +425,7 @@ function Panel:depositAll()
     local id=D.slots(self.drive)[slot]
     local disk=id and D.disk(id)
     if not disk then self.message="Insert a destination disk first." return end
-    local read=D.carriedItems(self.player)
+    local read=D.carriedItems(self.player,self.bag)
     local total,noRoom=0,0
     self.job=function()
         if D.slots(self.drive)[slot]~=id then return true,"Transfer stopped: destination disk removed." end
@@ -441,6 +442,30 @@ function Panel:depositAll()
         local message=string.format("%d carried items deposited.",total)
         if done and noRoom>0 then message=message..string.format(" %d did not fit.",noRoom) end
         return done,message
+    end
+end
+
+local function bagTitle(panel)
+    return "Inventory: "..(panel.bag and panel.bag:getDisplayName() or "All").."  v"
+end
+
+local function selectBag(panel,bag)
+    if panel.job or not panel:ready() or not D.ownsBag(panel.player,bag) then return end
+    panel.bag=bag
+    panel.bagButton:setTitle(bagTitle(panel))
+    panel.left:reload()
+end
+
+local function chooseBag(panel,b)
+    if panel.job then return end
+    local menu=ISContextMenu.get(panel.player:getPlayerNum(),b:getAbsoluteX(),b:getAbsoluteY()+b.height)
+    menu:addOption("All",panel,selectBag,nil)
+    local bags=panel.player:getInventory():getAllEvalRecurse(function(item)
+        return instanceof(item,"InventoryContainer") and not D.hidden(item:getFullType())
+    end)
+    for i=0,bags:size()-1 do
+        local bag=bags:get(i)
+        menu:addOption(bag:getDisplayName(),panel,selectBag,bag)
     end
 end
 
@@ -487,7 +512,8 @@ local function layout(p)
         p.slotButtons[i]=b
     end
     p:updateLabel()
-    p.searchY=p.headingY+medium+10
+    p.bagButton=button(p,16,p.headingY,math.floor(w/2)-30,bagTitle(p),chooseBag)
+    p.searchY=p.headingY+math.max(medium,p.controlH)+10
     p.listY=p.searchY+p.controlH+12
     local gap=8
     local x,line=16,0

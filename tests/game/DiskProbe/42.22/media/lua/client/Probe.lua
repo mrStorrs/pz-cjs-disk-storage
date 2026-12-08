@@ -1,3 +1,54 @@
+local function testBagSelector(ui,p,inv,cart,bag,nail)
+    local function chooseBag(label)
+        ui.bagButton.onclick(ui,ui.bagButton)
+        local context=getPlayerContextMenu(0)
+        local opt=assert(context:getOptionFromName(label))
+        opt.onSelect(opt.target,opt.param1)
+        context:setVisible(false)
+    end
+    assert(not ui.bag)
+    chooseBag(cart:getDisplayName())
+    assert(ui.bag==cart)
+    local marker=cart:getInventory():AddItem("Base.Pencil")
+    marker:setName("Cart probe")
+    ui.left.search:setText("")
+    ui.left:reload()
+    while ui.left.pending do ui.left:step() end
+    assert(#ui.left.results==1 and ui.left.results[1].members[1]==marker)
+    ui:depositAll()
+    while ui.job do ui:prerender() end
+    assert(not cart:getInventory():contains(marker) and bag:getInventory():contains(nail))
+    ui.right.search:setText("Base.Pencil")
+    ui.right:reload()
+    while ui.right.pending do ui.right:step() end
+    ui:withdraw(1,ui.right.results[1])
+    while ui.job do ui:prerender() end
+    assert(cart:getInventory():getItemCountRecurse("Base.Pencil")==1)
+    ui:depositAll()
+    while ui.job do ui:prerender() end
+    local ballast={}
+    local pencil=instanceItem("Base.Pencil")
+    while cart:getInventory():hasRoomFor(p,pencil) do
+        assert(#ballast<200)
+        ballast[#ballast+1]=cart:getInventory():AddItem("Base.Sledgehammer")
+    end
+    ui.right:reload()
+    while ui.right.pending do ui.right:step() end
+    ui:withdraw(1,ui.right.results[1])
+    while ui.job do ui:prerender() end
+    while ui.right.pending do ui.right:step() end
+    assert(ui.right.results[1].count==1 and not inv:getFirstTypeRecurse("Base.Pencil"))
+    for _,weight in ipairs(ballast) do cart:getInventory():Remove(weight) end
+    chooseBag("All")
+    ui:withdraw(1,ui.right.results[1])
+    while ui.job do ui:prerender() end
+    local retrieved=assert(inv:getFirstTypeRecurse("Base.Pencil"))
+    assert(retrieved:getContainer()==inv)
+    inv:Remove(retrieved)
+    ui.right.search:setText("")
+    ui.right:reload()
+end
+
 Events.OnGameBoot.Add(function()
     debugScenarios.DiskProbe = {
         name="Disk storage",forceLaunch=true,startLoc={x=10835,y=10144,z=0},
@@ -168,6 +219,7 @@ Events.OnGameBoot.Add(function()
                     end
                     assert(cart:getInventory():getItemCountRecurse("Base.Needle")==0)
                     assert(not cart:getInventory():contains(needle))
+                    testBagSelector(ui,p,inv,cart,bag,nail)
                     p:setPrimaryHandItem(nil)
                     assert(D.hiddenCarried(p,cart) and D.deposit(p,D.disk(slots[1]),cart))
                     p:setPrimaryHandItem(cart)

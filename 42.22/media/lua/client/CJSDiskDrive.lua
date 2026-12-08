@@ -89,12 +89,16 @@ function D.hiddenCarried(player,item)
         or D.hidden(kind) or (SaucedCarts and SaucedCarts.isRegistered and SaucedCarts.isRegistered(kind))
 end
 
-function D.carriedItems(player)
-    local queue={{container=player:getInventory(),name="Inventory"}}
+function D.ownsBag(player,bag)
+    return not bag or bag:getOutermostContainer()==player:getInventory()
+end
+
+function D.carriedItems(player,bag)
+    local queue={{container=bag and bag:getInventory() or player:getInventory(),name=bag and bag:getDisplayName() or "Inventory"}}
     local ci,index,previous=1,0,nil
     return function()
         local source=queue[ci]
-        if not source then return nil,nil,true end
+        if not source or not D.ownsBag(player,bag) then return nil,nil,true end
         local items=source.container:getItems()
         -- Depositing removes the current item and shifts the next one into its index.
         if previous and index<items:size() and items:get(index)==previous then index=index+1 end
@@ -102,7 +106,7 @@ function D.carriedItems(player)
         if index>=items:size() then ci,index=ci+1,0 return end
         local item=items:get(index)
         previous=item
-        if instanceof(item,"InventoryContainer") then
+        if not bag and instanceof(item,"InventoryContainer") then
             queue[#queue+1]={container=item:getInventory(),name=item:getDisplayName()}
         end
         if not D.hiddenCarried(player,item) then return item,source.name end
@@ -159,10 +163,10 @@ function D.deposit(player, disk, item, slots, startSlot)
     return nil,key,disk
 end
 
-function D.withdraw(player, disk, key, requested)
+function D.withdraw(player, disk, key, requested, bag)
     local row = disk.rows[key]
-    if not row then return 0 end
-    local inv = player:getInventory()
+    if not row or not D.ownsBag(player,bag) then return 0 end
+    local inv = bag and bag:getInventory() or player:getInventory()
     local done = 0
     for i=1,math.min(requested,L.available(row),64) do
         local ok, item = pcall(cjsDiskDecode, key)

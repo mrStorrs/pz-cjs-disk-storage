@@ -116,8 +116,8 @@ function View:createChildren()
     NIVirtualScrollView.createChildren(self)
 end
 
-local function carried(player)
-    local read=D.carriedItems(player)
+local function carried(player,bag)
+    local read=D.carriedItems(player,bag)
     return function()
         local item,source,done=read()
         if not item then return nil,done end
@@ -190,7 +190,7 @@ function View:reload()
     self.countQueue=self.order=="count" and {} or nil
     self.countIndex=1
     self.heap,self.results,self.preview,self.sequence={},{},{},0
-    self.read=self.isCarried and carried(self.panel.player) or stored(self.panel)
+    self.read=self.isCarried and carried(self.panel.player,self.panel.bag) or stored(self.panel)
     self.filter=string.lower(self.search:getInternalText())
     self.scrollOffset,self.smoothScrollY,self.smoothScrollTargetY=0,nil,nil
     self:setDataSource({},true)
