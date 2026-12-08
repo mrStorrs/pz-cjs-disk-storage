@@ -179,14 +179,14 @@ local function startAction(action)
     if action.manualInputs then
         planner:setManualSelectInputs(true)
         for index,items in pairs(action.manualInputs) do
+            -- Each queued action receives candidates for the entire batch, including spent inputs.
+            local available=ArrayList.new()
             for i=0,items:size()-1 do
                 local item=items:get(i)
-                if not s.refs[item] and not containers:contains(item:getContainer()) then
-                    action:forceStop()
-                    return
-                end
+                if s.refs[item] or containers:contains(item:getContainer()) then available:add(item) end
             end
-            planner:setManualInputsFor(action.craftRecipe:getIOForIndex(index),items)
+            action.manualInputs[index]=available
+            planner:setManualInputsFor(action.craftRecipe:getIOForIndex(index),available)
         end
     end
     if not planner:canPerformCurrentRecipe() then action:forceStop() return end

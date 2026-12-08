@@ -40,9 +40,9 @@ Upgrade recipes take loose gems. To reuse a disk containing items, move its cont
 
 ## Craft with stored items
 
-Choose **Crafting** in the terminal (under **Actions** in a compact window). The handcraft window uses the drive as a lit crafting surface. Once the ingredient list refreshes, select a recipe and craft as usual. This also works with Neat Craft. Stay within two tiles on the same floor and keep the crafting window open while queued crafts run.
+Choose **Crafting** in the terminal (under **Actions** in a compact window). The handcraft window uses the drive as a lit crafting surface. Once the ingredient list refreshes, select a recipe, enter the quantity or choose **MAX**, then click **Craft** once to queue the batch. This also works with Neat Craft. Stay within two tiles on the same floor and keep the crafting window open while queued crafts run.
 
-Each craft draws its selected ingredients from accessible containers and mounted disks. Leave room in your inventory for the disk items the craft needs. The window previews a limited number of stored items of each type, based on the largest amount a single recipe needs. **MAX** can therefore show fewer crafts than your disks can supply. Craft another batch after the list refreshes.
+As each craft starts, the drive withdraws only the disk ingredients needed for that craft. Ingredients in accessible containers also count. Leave room in your inventory for the disk items the craft needs. The window previews a limited number of stored items of each type, based on the largest amount a single recipe needs. **MAX** can therefore show fewer crafts than your disks can supply. Craft another batch after the list refreshes.
 
 ## Rebuild the Java component
 

@@ -6,6 +6,19 @@ module DiskProbe
         Weight = 0.001,
         Icon = Nails,
     }
+    craftRecipe BulkScrap
+    {
+        category = Electrical,
+        Tags = InHandCraft,
+        inputs
+        {
+            item 10 [Base.ElectronicsScrap],
+        }
+        outputs
+        {
+            item 1 Base.Nails,
+        }
+    }
     craftRecipe DriveSurface
     {
         category = Electrical,

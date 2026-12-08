@@ -432,10 +432,16 @@ Events.OnGameBoot.Add(function()
                     if not craftLogic:canCharacterPerformRecipe(recipe) then return end
                     assert(inv:getItemCountRecurse("Base.ElectronicsScrap")==0,"browsing withdrew disk items")
                     local window=ISEntityUI.GetWindowInstance(0,"HandcraftWindow")
+                    local quantity=surfaceCount and 10 or 1
                     if window.HandCraftPanel then
-                        window.HandCraftPanel.craftActionPanel:onCraftButtonClick()
+                        local controls=window.HandCraftPanel.craftActionPanel
+                        if surfaceCount then
+                            controls.quantityInput:setText("10")
+                            assert(craftLogic:getPossibleCraftCount(true)>=10,"batch preview missing ingredients")
+                        end
+                        controls:onCraftButtonClick()
                     else
-                        assert(#ISEntityUI.HandcraftStartMultiple(p,craftLogic,false,1,true)==1)
+                        assert(#ISEntityUI.HandcraftStartMultiple(p,craftLogic,false,quantity,true)==quantity)
                     end
                     craftLogic=nil
                     print("DISKPROBE queued "..recipeName.." using disk ingredients")
@@ -445,21 +451,33 @@ Events.OnGameBoot.Add(function()
                     if inv:getItemCountRecurse("CJSDigital.Disk256")==0 then return end
                     if not surfaceCount then
                         assert(not scrapDisk.rows[scrapKey],"craft did not consume four disk scrap")
-                        for n=1,4 do assert(not D.deposit(p,scrapDisk,inv:AddItem("Base.ElectronicsScrap"))) end
-                        local marked=inv:AddItem("Base.ElectronicsScrap")
-                        marked:getModData().probeIngredient=true
-                        local err,key=D.deposit(p,scrapDisk,marked)
-                        assert(not err and key)
-                        scrapKey=key
+                        for n=1,4 do
+                            local err,key=D.deposit(p,scrapDisk,inv:AddItem("Base.ElectronicsScrap"))
+                            assert(not err)
+                            scrapKey=key
+                        end
+                        for n=1,10 do
+                            local marked=inv:AddItem("Base.ElectronicsScrap")
+                            marked:getModData().probeIngredient=true
+                            local err,key=D.deposit(p,scrapDisk,marked)
+                            assert(not err and key)
+                        end
                         local window=ISEntityUI.GetWindowInstance(0,"HandcraftWindow")
                         craftLogic=(window.HandCraftPanel or window.handCraftPanel).logic
                         recipeName="DiskProbe.DriveSurface"
                         surfaceCount=inv:getItemCountRecurse("Base.Nails")
                         return
                     end
-                    if inv:getItemCountRecurse("Base.Nails")<=surfaceCount then return end
-                    assert(not scrapDisk.rows[scrapKey],"surface craft did not consume disk scrap")
-                    print("DISKPROBE surface recipe completed at midnight")
+                    local made=inv:getItemCountRecurse("Base.Nails")-surfaceCount
+                    if made<10 then
+                        assert(#ISTimedActionQueue.getTimedActionQueue(p).queue>0,"batch ended after "..made.." crafts")
+                        return
+                    end
+                    assert(made==10 and scrapDisk.rows[scrapKey].count==4)
+                    for key,row in pairs(scrapDisk.rows) do
+                        assert(row.kind~="Base.ElectronicsScrap" or key==scrapKey)
+                    end
+                    print("DISKPROBE ten surface crafts completed at midnight with four unselected scrap preserved")
                     ISEntityUI.GetWindowInstance(0,"HandcraftWindow"):close()
                     assert(not D.eject(p,drive,1))
                     local carried=inv:getFirstTypeRecurse("CJSDigital.Disk16384")
