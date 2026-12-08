@@ -48,6 +48,7 @@ function D.insert(player, drive, item)
     all[id].shell = shell
     table.insert(slots, id)
     item:getContainer():Remove(item)
+    L.revision=L.revision+1
     drive:getWorldItem():flagForHotSave()
 end
 
@@ -64,28 +65,86 @@ function D.eject(player, drive, index)
     table.remove(slots, index)
     disk.shell = nil
     if empty then records()[id] = nil end
+    L.revision=L.revision+1
     drive:getWorldItem():flagForHotSave()
+end
+
+local hiddenTypes={}
+function D.hidden(kind)
+    if hiddenTypes[kind]==nil then
+        local script=getScriptManager():FindItem(kind)
+        hiddenTypes[kind]=(kind=="Base.CarKey" or kind:match("^Base%.KeyRing") or kind:match("^TransmogDE%.")) or
+            (script and (script:getItemType()==ItemType.KEY or script:getItemType()==ItemType.KEY_RING or script:hasTag(ItemTag.KEY_RING))) or false
+    end
+    return hiddenTypes[kind]
+end
+
+function D.hiddenCarried(player,item)
+    local kind=item:getFullType()
+    return item:isFavorite() or player:getWornItems():contains(item) or player:isAttachedItem(item)
+        or D.hidden(kind) or (SaucedCarts and SaucedCarts.isRegistered and SaucedCarts.isRegistered(kind))
+end
+
+function D.carriedItems(player)
+    local queue={{container=player:getInventory(),name="Inventory"}}
+    local ci,index,previous=1,0,nil
+    return function()
+        local source=queue[ci]
+        if not source then return nil,nil,true end
+        local items=source.container:getItems()
+        -- Depositing removes the current item and shifts the next one into its index.
+        if previous and index<items:size() and items:get(index)==previous then index=index+1 end
+        previous=nil
+        if index>=items:size() then ci,index=ci+1,0 return end
+        local item=items:get(index)
+        previous=item
+        if instanceof(item,"InventoryContainer") then
+            queue[#queue+1]={container=item:getInventory(),name=item:getDisplayName()}
+        end
+        if not D.hiddenCarried(player,item) then return item,source.name end
+    end
+end
+
+D.fullMessage="Disk is full."
+
+-- Build 42 uses this value for food with no spoilage deadline.
+local neverSpoils=1000000000
+
+local function canAggregateFood(item)
+    if item:hasModData() then
+        -- Vanilla canned food stores its tooltip and display name in mod data.
+        for key,value in pairs(item:getModData()) do
+            if (key~="Tooltip" and key~="customName") or type(value)~="string" then return false end
+        end
+    end
+    return true
 end
 
 function D.deposit(player, disk, item)
     local kind = item:getFullType()
-    if kind == D.type or D.capacity[kind] or instanceof(item,"Food") or instanceof(item,"AnimalInventoryItem") then
+    if D.hiddenCarried(player,item) or kind == D.type or D.capacity[kind] or instanceof(item,"AnimalInventoryItem") then
         return "This item cannot be stored on disk."
+    end
+    local food=instanceof(item,"Food")
+    if food and (item:getOffAge()~=neverSpoils or item:getOffAgeMax()~=neverSpoils) then
+        return "Perishable food cannot be stored on disk."
     end
     if instanceof(item,"InventoryContainer") and not item:getInventory():isEmpty() then
         return "Empty this bag before storing it."
     end
     local inv = item:getContainer()
     if not inv or item:getOutermostContainer() ~= player:getInventory() or
-        player:isEquipped(item) or player:isAttachedItem(item) or item:isFavorite() then return "Unequip or unfavorite the item first." end
+        player:isEquipped(item) then return "Unequip the item first." end
     local weight = math.floor(item:getUnequippedWeight() * 1000000 + 0.5)
-    if weight < 0 or L.fit(disk, weight, 1) < 1 then return "Disk is full." end
-    local bulk = instanceof(item,"ComboItem") and not instanceof(item,"DrainableComboItem") and not item:hasModData()
+    if weight < 0 or L.fit(disk, weight, 1) < 1 then return D.fullMessage end
+    local bulk = food and canAggregateFood(item) or
+        (instanceof(item,"ComboItem") and not instanceof(item,"DrainableComboItem") and not item:hasModData())
     local ok, key = pcall(cjsDiskEncode, item, bulk)
     if not ok or not key then return "Cannot preserve this item on disk." end
     L.add(disk, key, {kind=kind, name=item:getDisplayName(), weight=weight, bulk=bulk}, 1)
     inv:Remove(item)
     cjsDiskRetire(item)
+    return nil,key
 end
 
 function D.withdraw(player, disk, key, requested)

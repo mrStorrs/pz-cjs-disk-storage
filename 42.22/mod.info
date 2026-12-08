@@ -3,6 +3,6 @@ id=cjsDiskStorage
 author=CJ Storrs
 description=Removable weight-based digital storage with a local crafting terminal for single-player.
 poster=poster.png
-require=\ZombieBuddy
+require=\ZombieBuddy,\NeatUI_Framework
 javaJarFile=media/java/DiskStorage.jar
 javaPkgName=com.cjstorrs.diskstorage

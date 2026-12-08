@@ -6,4 +6,43 @@ module DiskProbe
         Weight = 0.001,
         Icon = Nails,
     }
+    craftRecipe BulkScrap
+    {
+        category = Electrical,
+        Tags = InHandCraft,
+        inputs
+        {
+            item 10 [Base.ElectronicsScrap],
+        }
+        outputs
+        {
+            item 1 Base.Nails,
+        }
+    }
+    craftRecipe DriveSurface
+    {
+        category = Electrical,
+        timedAction = MakingElectrical,
+        time = 10,
+        Tags = AnySurfaceCraft,
+        OnTest = DiskProbeRecipes.markedScrap,
+        inputs
+        {
+            item 1 [Base.ElectronicsScrap],
+        }
+        outputs
+        {
+            item 1 Base.Nails,
+        }
+    }
+}
+
+module TransmogDE
+{
+    item DiskProbeCosmetic
+    {
+        ItemType = base:normal,
+        Weight = 0.01,
+        Icon = Nails,
+    }
 }

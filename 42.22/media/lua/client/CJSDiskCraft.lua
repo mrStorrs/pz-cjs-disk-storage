@@ -1,65 +1,296 @@
 require "CJSDiskDrive"
-local D = CJSDiskDrive
+local D,L=CJSDiskDrive,CJSDiskLedger
+local session
+local demand,filters
+local query="InHandCraft;AnySurfaceCraft"
 
-function D.craftJob(player,drive)
-    local window = ISEntityUI.GetWindowInstance(player:getPlayerNum(),"HandcraftWindow")
-    if not window or not window:isVisible() then return nil,"Open Recipes and select a recipe first." end
-    local panel = window.handCraftPanel
-    local recipe = panel:getSelectedRecipe()
-    if not recipe then return nil,"Select a recipe first." end
-    local inputs = recipe:getInputs()
-    local index,slot,moved = 0,1,0
-    local rowIndex,input,missing
-    local plan,planned = {},0
-    local function finish()
-        panel:updateContainers(true)
-        panel.logic:setRecipe(recipe)
-        return true,string.format("Staged %d items. Craft in the recipe window.",moved)
-    end
+-- Bound the native recipe preview by one recipe's demand per ingredient type.
+local function catalogue()
+    local recipes=CraftRecipeManager.queryRecipes(query)
+    local needs,seen,amounts={},{},{}
+    local r,i,k=0,0,0
+    local rules={}
+    local inputs,types,amount,input,recipe
     return function()
-        if not window:isVisible() or recipe ~= panel:getSelectedRecipe() then return true,"Staging cancelled." end
-        for step=1,32 do
-            if not input then
-                if index >= inputs:size() or moved >= 64 then return finish() end
-                input = inputs:get(index)
-                index = index+1
-                missing = 0
+        for work=1,256 do
+            if types and k<types:size() then
+                local kind=types:get(k):getFullName()
+                k=k+1
+                rules[kind]=rules[kind] or {}
+                table.insert(rules[kind],{input=input,recipe=recipe})
+                if seen[kind]~=r then seen[kind],amounts[kind]=r,0 end
+                amounts[kind]=amounts[kind]+amount
+                needs[kind]=math.max(needs[kind] or 0,amounts[kind])
+            elseif inputs and i<inputs:size() then
+                input=inputs:get(i)
+                i=i+1
+                types=nil
                 if input:getResourceType()==ResourceType.Item then
-                    missing = math.max(0,input:getIntAmount()-panel.logic:getInputCount(input))
+                    types,k=input:getPossibleInputItems(),0
+                    amount=math.max(1,input:getIntAmount(),input:getIntMaxAmount())
                 end
-                slot,rowIndex = 1,1
-            end
-            local id = D.slots(drive)[slot]
-            if missing <= 0 or not id or moved+planned >= 64 then
-                for _,take in ipairs(plan) do
-                    moved = moved+D.withdraw(player,take.disk,take.key,take.count)
-                end
-                plan,planned = {},0
-                input = nil
+            elseif r<recipes:size() then
+                recipe=recipes:get(r)
+                inputs,i,types=recipe:getInputs(),0,nil
+                r=r+1
             else
-                local disk = D.disk(id)
-                local key = disk.keys[rowIndex]
-                local row = key and disk.rows[key]
-                rowIndex = rowIndex+1
-                if not key then
-                    slot,rowIndex = slot+1,1
-                elseif input:canUseItem(row.kind) then
-                    local ok,sample = pcall(cjsDiskDecode,key)
-                    if ok and sample and input:canUseItem(sample,player) then
-                        local units = 1
-                        if instanceof(sample,"DrainableComboItem") and not input:isItemCount() and not input:isKeep() then
-                            units = sample:getCurrentUses()
-                        end
-                        if units > 0 then
-                            local count = math.min(row.count,math.ceil(missing/units),64-moved-planned)
-                            table.insert(plan,{disk=disk,key=key,count=count})
-                            planned = planned+count
-                            missing = missing-count*units
-                        end
-                    end
-                end
+                demand,filters=needs,rules
+                return true
             end
         end
-        return false,"Finding recipe ingredients..."
     end
+end
+
+local function current(s)
+    return session==s and D.near(s.player,s.drive)
+end
+
+local function accessible(s)
+    local list=ISInventoryPaneContextMenu.getContainers(s.player)
+    if not list:contains(s.player:getInventory()) then list:add(s.player:getInventory()) end
+    return list
+end
+
+local function refresh(s)
+    local panel=s.panel
+    panel.logic:setIsoObject(s.world)
+    panel:updateContainers(true)
+    panel.logic:refresh()
+    if panel.updateRecipeDisplay then panel:updateRecipeDisplay() end
+end
+
+local function rebuild(s)
+    local slot,index=1,1
+    local published=ItemContainer.new()
+    local refs,coverage={},{}
+    local key,row,disk,id,pending,ruleIndex,applicable,remaining,added
+    return function()
+        local slots=D.slots(s.drive)
+        for work=1,64 do
+            if ruleIndex then
+                local rule=filters[row.kind][ruleIndex]
+                if rule then
+                    ruleIndex=ruleIndex+1
+                    local need=demand[row.kind]-(coverage[rule] or 0)
+                    if need>0 and rule.input:canUseItem(pending,s.player) and rule.recipe:OnTestItem(pending,s.player) then
+                        applicable[#applicable+1]=rule
+                        remaining=math.max(remaining,math.min(row.count,need))
+                    end
+                else
+                    ruleIndex=nil
+                end
+            elseif remaining and remaining>0 then
+                local item=pending
+                if not item then
+                    local ok,copy=pcall(cjsDiskDecode,key)
+                    if ok then item=copy end
+                end
+                pending=nil
+                if item then
+                    if row.bulk then item:setID(instanceItem(row.kind):getID()) end
+                    item:setContainer(published)
+                    published:getItems():add(item)
+                    refs[item]={disk=disk,id=id,key=key}
+                    added=added+1
+                end
+                remaining=remaining-1
+            elseif applicable and #applicable>0 then
+                local rule=table.remove(applicable)
+                coverage[rule]=(coverage[rule] or 0)+added
+            elseif slots[slot] then
+                id=slots[slot]
+                disk=D.disk(id)
+                key=disk and disk.keys[index]
+                if key then
+                    row=disk.rows[key]
+                    index=index+1
+                    if filters[row.kind] and not D.hidden(row.kind) then
+                        local ok,item=pcall(cjsDiskDecode,key)
+                        if ok and item then
+                            pending,ruleIndex,applicable,remaining,added=item,1,{},0,0
+                        end
+                    end
+                else slot,index=slot+1,1 end
+            else
+                s.preview,s.refs=published,refs
+                refresh(s)
+                return true
+            end
+        end
+    end
+end
+
+-- Scope vanilla and Neat's container/surface discovery to this window's own updates.
+local function bind(panel,name,s)
+    local original=panel[name]
+    if not original then return end
+    local containers,surface
+    local function readContainers(player)
+        local list=containers(player)
+        if player==s.player and s.preview and not list:contains(s.preview) then list:add(s.preview) end
+        return list
+    end
+    local function findSurface(player,...)
+        if player==s.player then return s.world end
+        return surface(player,...)
+    end
+    s.originals[name]=original
+    panel[name]=function(self,...)
+        containers=ISInventoryPaneContextMenu.getContainers
+        surface=ISEntityUI.FindCraftSurface
+        ISInventoryPaneContextMenu.getContainers=readContainers
+        ISEntityUI.FindCraftSurface=findSurface
+        local ok,result=pcall(original,self,...)
+        ISInventoryPaneContextMenu.getContainers=containers
+        ISEntityUI.FindCraftSurface=surface
+        if not ok then error(result) end
+        return result
+    end
+end
+
+local function promote(s,item)
+    local ref=s.refs[item]
+    if not ref then return end
+    local inv=s.player:getInventory()
+    local mounted=false
+    for _,id in ipairs(D.slots(s.drive)) do if id==ref.id then mounted=true break end end
+    if not mounted or not ref.disk.rows[ref.key] or not inv:hasRoomFor(s.player,item) then return false end
+    s.preview:getItems():remove(item)
+    item:setContainer(nil)
+    if not inv:AddItem(item) then
+        item:setContainer(s.preview)
+        s.preview:getItems():add(item)
+        return false
+    end
+    return true
+end
+
+local function startAction(action)
+    local s=action.diskSession
+    if not current(s) then action:forceStop() return end
+    local containers=accessible(s)
+    local sources=ArrayList.new()
+    for i=0,containers:size()-1 do sources:add(containers:get(i)) end
+    sources:add(s.preview)
+    local planner=HandcraftLogic.new(s.player,nil,s.world)
+    planner:setContainers(sources)
+    planner:setRecipe(action.craftRecipe)
+    planner:setTargetVariableInputRatio(action.variableInputRatio)
+    if action.manualInputs then
+        planner:setManualSelectInputs(true)
+        for index,items in pairs(action.manualInputs) do
+            -- Each queued action receives candidates for the entire batch, including spent inputs.
+            local available=ArrayList.new()
+            for i=0,items:size()-1 do
+                local item=items:get(i)
+                if s.refs[item] or containers:contains(item:getContainer()) then available:add(item) end
+            end
+            action.manualInputs[index]=available
+            planner:setManualInputsFor(action.craftRecipe:getIOForIndex(index),available)
+        end
+    end
+    if not planner:canPerformCurrentRecipe() then action:forceStop() return end
+    local inputs=planner:getRecipeData():getAllInputItems()
+    local moved,required={},{}
+    for i=0,inputs:size()-1 do
+        local item=inputs:get(i)
+        local ref=s.refs[item]
+        if ref and not moved[item] then
+            local row=ref.disk.rows[ref.key]
+            if row then required[row]=(required[row] or 0)+1 end
+            if not row or required[row]>row.count or not promote(s,item) then
+                for prior in pairs(moved) do
+                    s.player:getInventory():Remove(prior)
+                    prior:setContainer(s.preview)
+                    s.preview:getItems():add(prior)
+                end
+                action:forceStop()
+                return
+            end
+            moved[item]=ref
+        end
+    end
+    for item,ref in pairs(moved) do
+        L.remove(ref.disk,ref.key,1)
+        s.refs[item]=nil
+    end
+    action.containers=containers
+    action.diskStart(action)
+end
+
+local hooked
+local function hookQueue()
+    if hooked then return end
+    hooked=true
+    local normal=ISEntityUI.HandcraftStartMultiple
+    ISEntityUI.HandcraftStartMultiple=function(player,logic,force,qty,add)
+        local s=session
+        if not s or logic~=s.panel.logic then return normal(player,logic,force,qty,add) end
+        if not current(s) or not s.preview then return end
+        local actions=normal(player,logic,force,qty,false)
+        if actions then
+            for _,action in ipairs(actions) do
+                action.diskStart,action.diskSession=action.start,s
+                action.start=startAction
+                action.containers=accessible(s)
+                if add then ISTimedActionQueue.add(action) end
+            end
+        end
+        return actions
+    end
+end
+Events.OnGameStart.Add(hookQueue)
+
+local function stop()
+    local s=session
+    if not s then return end
+    session=nil
+    for name,original in pairs(s.originals) do s.panel[name]=original end
+    s.window.close=s.close
+    if s.light then getCell():removeLamppost(s.light) end
+    Events.OnTick.Remove(s.tick)
+end
+
+function D.openCrafting(player,drive)
+    if not D.near(player,drive) then return end
+    stop()
+    local world=drive:getWorldItem()
+    ISEntityUI.OpenHandcraftWindow(player,world,nil,true)
+    local window=ISEntityUI.GetWindowInstance(player:getPlayerNum(),"HandcraftWindow")
+    if not window then return end
+    local panel=window.HandCraftPanel or window.handCraftPanel
+    local s={player=player,drive=drive,world=world,panel=panel,refs={},originals={},window=window,close=window.close}
+    session=s
+    local sq=world:getSquare()
+    s.light=getCell():addLamppost(sq:getX(),sq:getY(),sq:getZ(),1,0.95,0.86,6)
+    if panel.updateIsoObject then
+        s.originals.updateIsoObject=panel.updateIsoObject
+        panel.updateIsoObject=function(self) self.logic:setIsoObject(world) end
+    else
+        bind(panel,"update",s)
+    end
+    bind(panel,"updateContainers",s)
+    local originalClose=window.close
+    window.close=function(self,...)
+        if session==s then stop() end
+        return originalClose(self,...)
+    end
+    local prepare=not demand and catalogue()
+    local build
+    s.tick=function()
+        if not current(s) then window:close() return end
+        if s.revision~=L.revision then
+            s.revision=L.revision
+            s.changed=true
+            build=nil
+        end
+        if prepare then
+            if prepare() then prepare=nil end
+        elseif not panel.logic:isCraftActionInProgress() then
+            if not s.preview or s.changed then build=build or rebuild(s) end
+            if build and build() then build=nil s.changed=false end
+        end
+    end
+    Events.OnTick.Add(s.tick)
+    return window
 end

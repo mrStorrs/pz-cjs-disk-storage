@@ -2,16 +2,28 @@
 
 Store carried items on removable disks in single-player Project Zomboid. Each Disk Drive Terminal holds up to eight disks. You can eject a disk and open its contents in another drive in the same save.
 
-Enable ZombieBuddy and CJS Disk Storage (`cjsDiskStorage`). The mod ships its Java component in the `42.22/` payload.
+Enable ZombieBuddy, NeatUI Framework (`NeatUI_Framework`) and CJS Disk Storage (`cjsDiskStorage`). The mod ships its Java component in the `42.22/` payload.
 
 ## Use a drive
 
 1. Open the Electrical handcraft recipes. A Disk Drive Terminal takes 6 Scrap Electronics, 2 Electrical Wire and 2 Steel Sheets. Craft at least one storage disk as well.
-2. Drop the drive on the ground. Stay on the same floor within two tiles, then right-click its tile and choose **Open disk drive**.
-3. With the terminal open, right-click a disk in your inventory and choose **Insert disk**. Use **Next slot** to select the destination, then right-click carried items and choose **Deposit selected into slot**.
-4. Search the list across all mounted disks. Each result shows its source slot. Select a result and enter a quantity, then choose **Withdraw** to take items or **Move to slot** to transfer them to the selected destination. **Eject** returns the selected disk to your inventory.
+2. Drop the drive on the ground. Stay on the same floor within two tiles, then right-click its tile and choose **Open disk drive**. With Viewpoint enabled, you can also aim at the placed drive and activate the **Open disk panel** prompt.
+3. In **Carried inventory** on the left, double-click a disk to insert it. Click an occupied slot or use **Next slot** to choose the destination disk, then double-click an eligible carried item to deposit it. You can also select a row and choose **Deposit / insert**.
+4. To unload your inventory, select a mounted disk and click **Transfer all**. It deposits eligible items from your inventory and carried containers into that disk, regardless of the search, selected row or quantity. If an item is too heavy for the remaining space, it stays where it is and the transfer continues with smaller items. The terminal reports how many items it deposited and how many did not fit.
+5. In **Disk storage** on the right, items with the same type and display name share a row across mounted disks. Search for a slot (such as `Slot 2`) to limit the count and withdrawals to matching items. Enter the quantity you want, then double-click the row or select it and choose **Withdraw**. **Eject** returns the selected disk to your inventory.
+6. To move a disk’s contents, mount both disks and click **Transfer**. Choose the source and destination slots, then click **Transfer** in the dialog. The terminal moves everything that fits and leaves the rest on the source disk. Search filters, row selection and the quantity field have no effect on this operation.
 
-Each physical disk weighs 0.15 when empty or full. A carried disk has no container panel or contents preview. Vanilla and modded items share the same capacity rules. Withdrawals stop when your inventory runs out of room. Before depositing an item, unequip it, detach it, clear its favorite flag and empty it if it is a bag. Food, animals, disks and drives are excluded.
+The title bar has eight compact slot buttons. Click a disk icon to select it. In a narrow window, hover over the icon to see the slot number and percentage used. Wider windows show the percentage beside each icon and a dash beside each empty slot. Occupied slots are green below 75%, orange from 75% to below 95%, and red at 95% or higher. A blue border marks the selected disk. The weight readout shows its used and total capacity.
+
+In **Carried inventory**, matching items with the same type and display name share a row, even across carried containers. The count reflects the current search. Right-click a row to deposit one item or all eligible items in that stack. For disks, the same menu inserts one disk or fills the available slots. In **Disk storage**, right-click a row to withdraw one item or the whole matching stack across disks.
+
+To move several stacks at once, click a row in either pane. **Ctrl-click** toggles individual rows and **Shift-click** selects a range in the current sort order. Right-click a selected row and choose **Deposit selected stacks** or **Withdraw selected stacks**, or use the pane’s **Deposit / insert** or **Withdraw** button. With multiple rows selected, the terminal attempts the full eligible count in each selected stack, regardless of the quantity field. Disk space and inventory capacity limit what moves. Use a disk’s individual **Insert** action to mount it.
+
+The left pane hides worn items, attached items, favorites and all carts registered with Sauced Carts. You can still browse and deposit eligible items inside worn backpacks, favorite bags and equipped carts. Search for a container by name to see what it holds. Each pane has its own search and sort controls. Search by item name, type ID, category or source (such as `Slot 2`). Sort either pane by name, category or individual item weight, and sort disk storage by count. **Asc** and **Desc** switch the sort direction. Drag the grip in the lower-right corner of the translucent dark-gray terminal to resize it. In compact windows, the sort menu includes direction while **Transfer all** and **Transfer** remain visible as buttons. Crafting is available under **Actions**.
+
+Each physical disk weighs 0.15 when empty or full. A carried disk has no container panel or contents preview. Vanilla and modded items share the same capacity rules. Withdrawals stop when your inventory runs out of room. Before depositing an item, unequip it, detach it, clear its favorite flag and empty it if it is a bag. Animals, disks and drives are excluded from deposits. The terminal also hides keys, key rings and TransmogDE items in both panes and excludes them from deposits and disk crafting.
+
+You can store food if the item never goes stale or rotten. This also applies to modded food. For example, the terminal accepts unopened cans of beans and dried black beans. Once you open a can of beans, its contents can spoil, so the terminal refuses the deposit. **Transfer all** leaves perishable food in its original container.
 
 ## Craft a storage disk
 
@@ -28,7 +40,9 @@ Upgrade recipes take loose gems. To reuse a disk containing items, move its cont
 
 ## Craft with stored items
 
-Choose **Recipes**, select a handcraft recipe and leave its window open. In the terminal, choose **Stage recipe** to withdraw missing eligible ingredients from the mounted disks into your inventory, up to 64 items per pass. Finish crafting in the recipe window. Staged items stay in your inventory if you change your mind.
+Choose **Crafting** in the terminal (under **Actions** in a compact window). The handcraft window uses the drive as a lit crafting surface. Once the ingredient list refreshes, select a recipe, enter the quantity or choose **MAX**, then click **Craft** once to queue the batch. This also works with Neat Craft. Stay within two tiles on the same floor and keep the crafting window open while queued crafts run.
+
+As each craft starts, the drive withdraws only the disk ingredients needed for that craft. Ingredients in accessible containers also count. Leave room in your inventory for the disk items the craft needs. The window previews a limited number of stored items of each type, based on the largest amount a single recipe needs. **MAX** can therefore show fewer crafts than your disks can supply. Craft another batch after the list refreshes.
 
 ## Rebuild the Java component
 

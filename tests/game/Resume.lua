@@ -6,6 +6,7 @@ Events.OnMainMenuEnter.Add(function()
     end
 end)
 Events.OnGameStart.Add(function()
+    getGameTime():setTimeOfDay(12)
     local p,D,L = getPlayer(),CJSDiskDrive,CJSDiskLedger
     local objects=p:getSquare():getWorldObjects()
     local drive
@@ -28,10 +29,10 @@ Events.OnGameStart.Add(function()
     local row=contents.rows[key]
     assert(row.count==16384000 and contents.used==contents.capacity)
     local ui=D.open(p,second)
-    ui:scan()
-    ui.list.selected=1
+    ui.right:step()
+    ui.right.selected=ui.right.results[1]
     ui.quantity:setText("128")
-    ui:transfer(false)
+    ui:withdraw()
     assert(ui.job)
     local done=ui.job()
     assert(not done)
@@ -59,7 +60,19 @@ Events.OnGameStart.Add(function()
             index,started,readyTick=index+1,false,nil
             if index>#stages then
                 Events.OnTick.Remove(upgrade)
-                print("DISKPROBE PASS restart, interrupted withdrawal and three gem upgrades")
+                assert(not D.insert(p,second,inv:getFirstTypeRecurse("CJSDigital.Disk256")))
+                local preview=D.open(p,second)
+                preview:openTransfer()
+                assert(preview.transferMenu and preview.transferMenu.confirm.enable)
+                local frames=0
+                local function verifyRender()
+                    frames=frames+1
+                    if frames<12 then return end
+                    Events.OnPostRender.Remove(verifyRender)
+                    assert(preview.left.itemPool[1]:isVisible() and preview.right.itemPool[1]:isVisible())
+                    print("DISKPROBE PASS restart, interrupted withdrawal, three gem upgrades and rendered terminal")
+                end
+                Events.OnPostRender.Add(verifyRender)
             end
             return
         end
@@ -75,8 +88,9 @@ Events.OnGameStart.Add(function()
         end
         if tick<readyTick then return end
         local recipe=getScriptManager():getCraftRecipe("CJSDigital.MakeDisk"..step[2])
-        local logic=window.handCraftPanel.logic
-        window.handCraftPanel:updateContainers(true)
+        local panel=window.HandCraftPanel or window.handCraftPanel
+        local logic=panel.logic
+        panel:updateContainers(true)
         logic:setRecipe(recipe)
         local items=inv:getItems()
         for n=0,items:size()-1 do
