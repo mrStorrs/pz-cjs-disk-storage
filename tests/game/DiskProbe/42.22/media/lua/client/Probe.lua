@@ -3,6 +3,10 @@ Events.OnGameBoot.Add(function()
         name="Disk storage",forceLaunch=true,startLoc={x=10835,y=10144,z=0},
         setSandbox=function() SandboxVars.Zombies=6 end,
         onStart=function()
+            if getActivatedMods():contains("survivalBuildModeCjsTweaks") then
+                Events.OnTick.Add(diskProbeBuildBuy)
+                return
+            end
             local D,L,p = CJSDiskDrive,CJSDiskLedger,getPlayer()
             local inv = p:getInventory()
             for _,kind in ipairs({"Drive","Disk128","Disk256","Disk512","Disk1024","Disk4096","Disk16384","Disk65536"}) do

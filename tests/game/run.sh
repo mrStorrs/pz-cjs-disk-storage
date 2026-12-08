@@ -31,6 +31,12 @@ maps
 {
 }
 LIST
+if [[ ${PZ_TEST_BUILD_BUY:-0} == 1 ]]; then
+    for name in SurvivalBuildMode survivalBuildModeCjsTweaks; do
+        ln -s "$live/$name" "$profile/mods/$name"
+        sed -i "/mod = cjsDiskStorage,/i\    mod = $name," "$profile/mods/default.txt"
+    done
+fi
 if [[ ${PZ_TEST_VANILLA:-0} == 1 ]]; then sed -i '/mod = Neat_Crafting,/d' "$profile/mods/default.txt"; fi
 if [[ ${PZ_TEST_VIEWPOINT:-0} == 1 ]]; then
     ln -s "$live/Viewpoint" "$profile/mods/Viewpoint"
@@ -71,9 +77,17 @@ if [[ ${PZ_TEST_VIEWPOINT:-0} == 1 ]]; then
     run_game "Viewpoint use opened the aimed drive"
     exit 0
 fi
-run_game SAVED
+if [[ ${PZ_TEST_BUILD_BUY:-0} == 1 ]]; then
+    run_game "BuildBuy SAVED"
+else
+    run_game SAVED
+fi
 mv "$profile/console.txt" "$profile/first-run.log"
-cp "$root/tests/game/Resume.lua" "$probe/media/lua/client/Probe.lua"
+if [[ ${PZ_TEST_BUILD_BUY:-0} == 1 ]]; then
+    cp "$root/tests/game/BuildBuyResume.lua" "$probe/media/lua/client/Probe.lua"
+else
+    cp "$root/tests/game/Resume.lua" "$probe/media/lua/client/Probe.lua"
+fi
 save_name=$(head -1 "$profile/latestSave.ini" | tr -d '\r')
 cp "$profile/mods/default.txt" "$profile/Saves/Sandbox/$save_name/mods.txt"
 run_game PASS

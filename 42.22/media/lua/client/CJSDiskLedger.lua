@@ -1,6 +1,17 @@
 local L = {revision=0}
 CJSDiskLedger = L
 
+local held={}
+function L.available(row)
+    return row.count-(held[row] or 0)
+end
+
+function L.hold(row,count)
+    local n=(held[row] or 0)+count
+    held[row]=n>0 and n or nil
+    L.revision=L.revision+1
+end
+
 function L.create(capacity)
     return {capacity=capacity, used=0, rows={}, keys={}, size=0}
 end
@@ -23,6 +34,7 @@ function L.add(disk, key, row, amount)
     disk.revision = (disk.revision or 0) + 1
     L.revision = L.revision + 1
     disk.used = disk.used + row.weight * amount
+    if L.rowChanged then L.rowChanged(disk,key) end
 end
 
 function L.remove(disk, key, amount)
@@ -38,13 +50,15 @@ function L.remove(disk, key, amount)
         disk.keys[disk.size] = nil
         disk.size = disk.size-1
         disk.rows[key] = nil
+        if L.rowChanged and last~=key then L.rowChanged(disk,last) end
     end
+    if L.rowChanged then L.rowChanged(disk,key) end
 end
 
 function L.move(source, target, key, requested)
     local row = source.rows[key]
     if source == target or not row then return 0 end
-    local amount = L.fit(target, row.weight, math.min(row.count, requested))
+    local amount = L.fit(target, row.weight, math.min(L.available(row), requested))
     if amount > 0 then
         L.add(target, key, row, amount)
         L.remove(source, key, amount)

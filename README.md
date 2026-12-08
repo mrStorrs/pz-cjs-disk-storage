@@ -44,6 +44,12 @@ Choose **Crafting** in the terminal (under **Actions** in a compact window). The
 
 As each craft starts, the drive withdraws only the disk ingredients needed for that craft. Ingredients in accessible containers also count. Leave room in your inventory for the disk items the craft needs. The window previews a limited number of stored items of each type, based on the largest amount a single recipe needs. **MAX** can therefore show fewer crafts than your disks can supply. Craft another batch after the list refreshes.
 
+## Build with stored materials
+
+With Survival Build Mode and CJS Survival Build Mode Tweaks enabled, open **Build/Buy** anywhere in the save. The selected recipe’s **Available in storage** line shows the combined bank and disk quantity for ingredients supplied by your disks. Placement spends eligible resources from the bank first, then draws the remaining amount across mounted disks. Wire, paint and other supplies measured in uses contribute their remaining uses. Canceling before placement releases the reserved materials.
+
+Leave the drive on the ground with its disks inserted. Its materials stay available after you leave the area or reload the save. Picking up the drive takes all its slots offline. Ejecting one disk takes only that disk offline. For drives placed before this feature was installed, visit their area once to bring them online.
+
 ## Rebuild the Java component
 
 Run `tools/build.sh` with JDK 25. Set `PZ_GAME` to the game directory containing `projectzomboid.jar` if it differs from the script's default. The script rebuilds `42.22/media/java/DiskStorage.jar`.

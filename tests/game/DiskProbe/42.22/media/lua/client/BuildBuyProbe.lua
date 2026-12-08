@@ -1,0 +1,92 @@
+function diskProbeBuildBuy()
+    Events.OnTick.Remove(diskProbeBuildBuy)
+    local p,D,L,E,S=getPlayer(),CJSDiskDrive,CJSDiskLedger,SBMEconomy,CJSBuildDiskSupply
+    assert(S,"disk integration did not load")
+    local square=getCell():getGridSquare(p:getX()+8,p:getY(),p:getZ())
+    local function drive()
+        local item=instanceItem(D.type)
+        square:AddWorldInventoryItem(item,0.5,0.5,0)
+        assert(not D.near(p,item))
+        assert(not D.insert(p,item,p:getInventory():AddItem("CJSDigital.Disk16384")))
+        return item,D.disk(D.slots(item)[1])
+    end
+    local first,a=drive()
+    local second,b=drive()
+    local function add(disk,id,count)
+        local err,key=D.deposit(p,disk,p:getInventory():AddItem(id))
+        assert(not err,err)
+        if count>1 then L.add(disk,key,disk.rows[key],count-1) end
+        return key
+    end
+    local id="Base.Nails"
+    add(a,id,7)
+    add(b,id,7)
+    while not S.ready() do S.step() end
+    assert(S.count(id)==14,"expected both remote disks")
+    assert(E.deposit(p,id,2))
+    SBMInterface.open()
+    local panel=assert(SBMInterface.instance)
+    local actual
+    for _,candidate in ipairs(E.catalog) do
+        if candidate.recipe and candidate.materials and candidate.materials[id] then actual=candidate;break end
+    end
+    assert(actual,"no native nail recipe")
+    local quote=panel:details(actual)
+    assert(quote.bank[id]>0 and panel:summary(actual):find(getItemNameFromFullType(id).." 16",1,true))
+    local entry={id="DiskProbeBuild",materials={[id]=12}}
+    E.catalog[#E.catalog+1]=entry
+    assert(E.quote(p,entry).bankUnits==12)
+    local ticket=assert(E.prepare(p,entry))
+    assert(S.count(id)==4 and E.bankCount(p,id)==0)
+    E.finish(ticket,false)
+    assert(S.count(id)==14 and E.bankCount(p,id)==2)
+    ticket=assert(E.prepare(p,entry))
+    E.finish(ticket,true)
+    E.finish(ticket,true)
+    assert(S.count(id)==4 and E.bankCount(p,id)==0)
+    local key=add(a,"Base.Wire",1)
+    local uses=cjsDiskDecode(key):getCurrentUses()
+    assert(uses>1 and S.count("Base.Wire")==uses)
+    local another=p:getInventory():AddItem("Base.Wire")
+    local partial=another:getMaxUses()-1
+    another:setCurrentUses(partial)
+    assert(not D.deposit(p,b,another))
+    local need=uses+partial
+    local recipe={getInputs=function() return {get=function() return {getAmount=function() return need end} end} end}
+    local wireEntry={carriedInputs={{uses=true,label="Wire",index=0}}}
+    local loan=assert(CJSUseBank.reserve(p,wireEntry,recipe))
+    assert(#loan.items==2 and S.count("Base.Wire")==0)
+    CJSUseBank.release(loan)
+    assert(S.count("Base.Wire")==need)
+    local finish
+    for _,candidate in ipairs(SBMPaint.entries) do
+        if not candidate.wallpaper and candidate.itemType then finish=candidate;break end
+    end
+    local paintKey=add(b,finish.itemType,1)
+    local paintUses=cjsDiskDecode(paintKey):getCurrentUses()
+    local paintTicket=assert(E.preparePaint(p,finish))
+    E.finish(paintTicket,false)
+    assert(S.count(finish.itemType)==paintUses)
+    paintTicket=assert(E.preparePaint(p,finish))
+    E.finish(paintTicket,true)
+    assert(S.count(finish.itemType)==paintUses-1)
+    assert(D.withdraw(p,b,cjsDiskEncode(another,false),1)==1)
+    local parts=assert(S.reserve("Base.Wire",1))
+    S.settle(parts,1)
+    assert(S.count("Base.Wire")==uses-1)
+    local world=first:getWorldItem()
+    world:removeFromWorld()
+    assert(S.count("Base.Wire")==uses-1,"chunk unload took drive offline")
+    world:removeFromSquare()
+    assert(S.count("Base.Wire")==0,"pickup left drive online")
+    first:setWorldItem(nil)
+    square:AddWorldInventoryItem(first,0.5,0.5,0)
+    while not S.ready() do S.step() end
+    assert(S.count("Base.Wire")==uses-1,"replacement did not reconnect")
+    assert(not D.eject(p,first,1))
+    assert(S.count("Base.Wire")==0)
+    add(b,"Base.Nails",1000000)
+    p:getModData().diskProbeNails=S.count(id)
+    diskProbeSave()
+    print("DISKPROBE BuildBuy SAVED")
+end

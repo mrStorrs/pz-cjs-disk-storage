@@ -46,6 +46,8 @@ function D.insert(player, drive, item)
         all[id] = L.create(capacity * 1000000)
     end
     all[id].shell = shell
+    all[id].placed=true
+    if D.onlineChanged then D.onlineChanged(all[id],true) end
     table.insert(slots, id)
     item:getContainer():Remove(item)
     L.revision=L.revision+1
@@ -64,6 +66,8 @@ function D.eject(player, drive, index)
     if not player:getInventory():AddItem(item) then return "Could not eject disk." end
     table.remove(slots, index)
     disk.shell = nil
+    disk.placed=nil
+    if D.onlineChanged then D.onlineChanged(disk,false) end
     if empty then records()[id] = nil end
     L.revision=L.revision+1
     drive:getWorldItem():flagForHotSave()
@@ -160,7 +164,7 @@ function D.withdraw(player, disk, key, requested)
     if not row then return 0 end
     local inv = player:getInventory()
     local done = 0
-    for i=1,math.min(requested,row.count,64) do
+    for i=1,math.min(requested,L.available(row),64) do
         local ok, item = pcall(cjsDiskDecode, key)
         if not ok or not item or item:getFullType() ~= row.kind then break end
         if not inv:hasRoomFor(player,item) then break end
@@ -171,3 +175,17 @@ function D.withdraw(player, disk, key, requested)
     end
     return done
 end
+
+LuaEventManager.AddEvent("OnCJSDiskPlaced")
+LuaEventManager.AddEvent("OnCJSDiskRemoved")
+local function placement(item,placed)
+    for _,id in ipairs(item:getModData().diskSlots or {}) do
+        local disk=D.disk(id)
+        if disk and disk.shell and disk.placed~=placed then
+            disk.placed=placed
+            if D.onlineChanged then D.onlineChanged(disk,placed) end
+        end
+    end
+end
+Events.OnCJSDiskPlaced.Add(function(item) placement(item,true) end)
+Events.OnCJSDiskRemoved.Add(function(item) placement(item,false) end)

@@ -74,7 +74,7 @@ local function rebuild(s)
                     local need=demand[row.kind]-(coverage[rule] or 0)
                     if need>0 and rule.input:canUseItem(pending,s.player) and rule.recipe:OnTestItem(pending,s.player) then
                         applicable[#applicable+1]=rule
-                        remaining=math.max(remaining,math.min(row.count,need))
+                        remaining=math.max(remaining,math.min(L.available(row),need))
                     end
                 else
                     ruleIndex=nil
@@ -198,7 +198,7 @@ local function startAction(action)
         if ref and not moved[item] then
             local row=ref.disk.rows[ref.key]
             if row then required[row]=(required[row] or 0)+1 end
-            if not row or required[row]>row.count or not promote(s,item) then
+            if not row or required[row]>L.available(row) or not promote(s,item) then
                 for prior in pairs(moved) do
                     s.player:getInventory():Remove(prior)
                     prior:setContainer(s.preview)
