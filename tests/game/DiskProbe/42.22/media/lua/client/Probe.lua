@@ -200,6 +200,9 @@ Events.OnGameBoot.Add(function()
                     click(ui.left,2,false,true)
                     local limited=D.disk(slots[1])
                     local oldCapacity=limited.capacity
+                    local spare=D.disk(slots[3])
+                    local spareCapacity=spare.capacity
+                    spare.capacity=spare.used
                     limited.capacity=limited.used+math.floor(ui.left.results[1].weight*1000000+0.5)
                     ui:deposit(false)
                     while ui.job do ui:prerender() end
@@ -234,8 +237,9 @@ Events.OnGameBoot.Add(function()
                     ui.slotButtons[2].onclick(ui,ui.slotButtons[2])
                     transferAll.onclick(ui,transferAll)
                     while ui.job do ui:prerender() end
-                    assert(ui.message:find("did not fit",1,true))
-                    assert(cart:getInventory():getItemCountRecurse("Base.Nails")==24)
+                    assert(spare.used==spare.capacity and limited.used>0)
+                    assert(cart:getInventory():getItemCountRecurse("Base.Nails")==0)
+                    spare.capacity=spareCapacity
                     ui.slotButtons[1].onclick(ui,ui.slotButtons[1])
                     local dest=D.disk(slots[1])
                     local function storeCan(heat)
@@ -266,7 +270,7 @@ Events.OnGameBoot.Add(function()
                     local before=dest.rows[nailKey] and dest.rows[nailKey].count or 0
                     transferAll.onclick(ui,transferAll)
                     while ui.job do ui:prerender() end
-                    assert(dest.rows[nailKey].count>=before+25)
+                    assert(dest.rows[nailKey].count>=before and before>=25)
                     assert(bag:getInventory():contains(opened) and not bag:getInventory():contains(dry))
                     assert(inv:getItemCountRecurse("Base.TinnedBeans")==0)
                     print("DISKPROBE pantry food round trip and bulk deposit preserved spoilage rules")
@@ -343,11 +347,15 @@ Events.OnGameBoot.Add(function()
                     end
                     L.remove(target,bulkKey,3)
                     L.add(source,bulkKey,bulkRow,5)
+                    local overflow=D.disk(slots[1])
+                    local capacity=overflow.capacity
+                    overflow.capacity=overflow.used+bulkRow.weight
                     pick(dialog.destination,2)
                     dialog.confirm.onclick(dialog,dialog.confirm)
                     while ui.job do ui:prerender() end
-                    assert(source.rows[bulkKey].count==2 and target.used==target.capacity)
+                    assert(source.rows[bulkKey].count==1 and target.used==target.capacity and overflow.rows[bulkKey].count==1)
                     assert(ui.message:find("Remaining items did not fit",1,true))
+                    overflow.capacity=capacity
                     ui:openTransfer()
                     dialog=ui.transferMenu
                     pick(dialog.source,3)

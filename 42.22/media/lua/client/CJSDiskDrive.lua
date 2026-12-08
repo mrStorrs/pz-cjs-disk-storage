@@ -120,7 +120,7 @@ local function canAggregateFood(item)
     return true
 end
 
-function D.deposit(player, disk, item)
+function D.deposit(player, disk, item, slots, startSlot)
     local kind = item:getFullType()
     if D.hiddenCarried(player,item) or kind == D.type or D.capacity[kind] or instanceof(item,"AnimalInventoryItem") then
         return "This item cannot be stored on disk."
@@ -136,7 +136,15 @@ function D.deposit(player, disk, item)
     if not inv or item:getOutermostContainer() ~= player:getInventory() or
         player:isEquipped(item) then return "Unequip the item first." end
     local weight = math.floor(item:getUnequippedWeight() * 1000000 + 0.5)
-    if weight < 0 or L.fit(disk, weight, 1) < 1 then return D.fullMessage end
+    if weight < 0 then return D.fullMessage end
+    if L.fit(disk, weight, 1) < 1 then
+        if not slots then return D.fullMessage end
+        for offset=1,#slots-1 do
+            disk=D.disk(slots[(startSlot-1+offset)%#slots+1])
+            if disk and L.fit(disk,weight,1)>0 then break end
+        end
+        if not disk or L.fit(disk,weight,1)<1 then return D.fullMessage end
+    end
     local bulk = food and canAggregateFood(item) or
         (instanceof(item,"ComboItem") and not instanceof(item,"DrainableComboItem") and not item:hasModData())
     local ok, key = pcall(cjsDiskEncode, item, bulk)
@@ -144,7 +152,7 @@ function D.deposit(player, disk, item)
     L.add(disk, key, {kind=kind, name=item:getDisplayName(), weight=weight, bulk=bulk}, 1)
     inv:Remove(item)
     cjsDiskRetire(item)
-    return nil,key
+    return nil,key,disk
 end
 
 function D.withdraw(player, disk, key, requested)

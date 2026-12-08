@@ -186,7 +186,7 @@ function Panel:moveSelection(view,version)
                 row=nil
                 budget=budget-1
             elseif view.isCarried then
-                if D.deposit(self.player,target,row.members[memberIndex]) then skipped=skipped+1 else total=total+1 end
+                if D.deposit(self.player,target,row.members[memberIndex],slots,slot) then skipped=skipped+1 else total=total+1 end
                 memberIndex=memberIndex+1
                 budget=budget-1
             else
@@ -314,11 +314,18 @@ function Panel:openTransfer()
             for i=1,16 do
                 if index==0 then break end
                 local key=source.keys[index]
-                total=total+L.move(source,target,key,source.rows[key].count)
+                local current=D.slots(self.drive)
+                for offset=0,#current-1 do
+                    local destination=D.disk(current[(right.index-1+offset)%#current+1])
+                    if destination and destination~=source then
+                        total=total+L.move(source,destination,key,source.rows[key].count)
+                        if not source.rows[key] then break end
+                    end
+                end
                 index=index-1
             end
             revision=source.revision
-            local message=string.format("%d items transferred from slot %d to slot %d.",total,left.index,right.index)
+            local message=string.format("%d items transferred from slot %d.",total,left.index)
             if index==0 and source.size>0 then message=message.." Remaining items did not fit." end
             return index==0,message
         end
@@ -380,19 +387,20 @@ function Panel:deposit(all,entry)
     entry=entry or self.left.selected
     if self.job or not self:ready() or not entry then return end
     if all and self.left.read then self.message="Still counting carried items." return end
-    local disk=D.disk(D.slots(self.drive)[self.slot])
+    local slot=self.slot
+    local disk=D.disk(D.slots(self.drive)[slot])
     local inserting=D.capacity[entry.kind]
     if not inserting and not disk then self.message="Insert a disk first." return end
-    local index,total,lastError,lastKey=1,0,nil
+    local index,total,lastError,lastKey,lastDisk=1,0,nil
     local function batch()
-        if not inserting and D.disk(D.slots(self.drive)[self.slot])~=disk then return true,"Destination disk removed." end
+        if not inserting and D.disk(D.slots(self.drive)[slot])~=disk then return true,"Destination disk removed." end
         for i=1,16 do
             local item=entry.members[index]
             if not item then break end
             index=index+1
             local err
             if inserting then err=D.insert(self.player,self.drive,item)
-            else err,lastKey=D.deposit(self.player,disk,item) end
+            else err,lastKey,lastDisk=D.deposit(self.player,disk,item,D.slots(self.drive),slot) end
             if err then lastError=err else total=total+1 end
             if total>0 and not all then break end
             if inserting and #D.slots(self.drive)>=8 then break end
@@ -404,7 +412,7 @@ function Panel:deposit(all,entry)
     self.message=message
     if not done then self.job=batch
     elseif total==1 and lastKey and not all then
-        self.right:updateCount(disk,lastKey)
+        self.right:updateCount(lastDisk,lastKey)
         self.left:reload()
         self:updateLabel()
     else self:refresh() end
@@ -425,12 +433,12 @@ function Panel:depositAll()
             local item,_,finished=read()
             if finished then done=true break end
             if item then
-                local err=D.deposit(self.player,disk,item)
+                local err=D.deposit(self.player,disk,item,D.slots(self.drive),slot)
                 if not err then total=total+1
                 elseif err==D.fullMessage then noRoom=noRoom+1 end
             end
         end
-        local message=string.format("%d carried items deposited into slot %d.",total,slot)
+        local message=string.format("%d carried items deposited.",total)
         if done and noRoom>0 then message=message..string.format(" %d did not fit.",noRoom) end
         return done,message
     end
@@ -604,14 +612,20 @@ Events.OnFillInventoryObjectContextMenu.Add(function(index,menu,selection)
     elseif D.slots(p.drive)[p.slot] then
         menu:addOption("Deposit selected into slot "..p.slot,p,function(s)
             if s.job or not s:ready() then return end
-            local disk = D.disk(D.slots(s.drive)[s.slot])
+            local slot=s.slot
+            local disk = D.disk(D.slots(s.drive)[slot])
             if not disk then return end
-            local outer,inner,total = 1,2,0
+            local outer,inner,total,noRoom = 1,2,0,0
             local seen = {}
             s.job = function()
                 for i=1,16 do
+                    if D.disk(D.slots(s.drive)[slot])~=disk then return true,"Destination disk removed." end
                     local group = selection[outer]
-                    if not group then return true,string.format("%d items deposited.",total) end
+                    if not group then
+                        local message=string.format("%d items deposited.",total)
+                        if noRoom>0 then message=message..string.format(" %d did not fit.",noRoom) end
+                        return true,message
+                    end
                     local item
                     if instanceof(group,"InventoryItem") then
                         item,outer = group,outer+1
@@ -622,9 +636,10 @@ Events.OnFillInventoryObjectContextMenu.Add(function(index,menu,selection)
                     end
                     if item and not seen[item] then
                         seen[item] = true
-                        local err = D.deposit(s.player,disk,item)
-                        if err then return true,err end
-                        total = total+1
+                        local err = D.deposit(s.player,disk,item,D.slots(s.drive),slot)
+                        if err==D.fullMessage then noRoom=noRoom+1
+                        elseif err then return true,err
+                        else total=total+1 end
                     end
                 end
                 return false,string.format("%d items deposited.",total)
