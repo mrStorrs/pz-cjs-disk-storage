@@ -26,6 +26,27 @@ function diskProbeBuildBuy()
     assert(E.deposit(p,id,2))
     SBMInterface.open()
     local panel=assert(SBMInterface.instance)
+    add(a,"Base.Pencil",1)
+    panel.bankOpen=true
+    local function checkResources(expectedNails,expectedWire)
+        panel:refresh()
+        local nails,wire=0,0
+        for _,row in ipairs(panel.bankRows) do
+            assert(row.material.id~="Base.Pencil")
+            if row.material.id==id then nails=nails+row.count end
+            if row.material.id=="Base.Wire" then wire=wire+row.count end
+        end
+        assert(nails==expectedNails and wire==expectedWire)
+        panel.regions={}
+        panel:bankPanel(900,700)
+        local controls={}
+        for _,region in ipairs(panel.regions) do controls[region.id]=true end
+        for _,n in ipairs({1,10}) do
+            assert(not controls["collect/"..n.."/Base.Wire"])
+            assert((controls["collect/"..n.."/"..id]==true)==(E.bankCount(p,id)>0))
+        end
+    end
+    checkResources(16,0)
     local actual
     for _,candidate in ipairs(E.catalog) do
         if candidate.recipe and candidate.materials and candidate.materials[id] then actual=candidate;break end
@@ -46,6 +67,7 @@ function diskProbeBuildBuy()
     assert(S.count(id)==4 and E.bankCount(p,id)==0)
     local key=add(a,"Base.Wire",1)
     local uses=cjsDiskDecode(key):getCurrentUses()
+    checkResources(4,uses)
     assert(uses>1 and S.count("Base.Wire")==uses)
     local another=p:getInventory():AddItem("Base.Wire")
     local partial=another:getMaxUses()-1
@@ -85,6 +107,7 @@ function diskProbeBuildBuy()
     assert(S.count("Base.Wire")==uses-1,"replacement did not reconnect")
     assert(not D.eject(p,first,1))
     assert(S.count("Base.Wire")==0)
+    checkResources(S.count(id),0)
     add(b,"Base.Nails",1000000)
     p:getModData().diskProbeNails=S.count(id)
     diskProbeSave()

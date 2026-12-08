@@ -88,6 +88,10 @@ function S.count(id)
     return totals[id] or 0
 end
 
+function S.materialCounts()
+    return pairs(totals)
+end
+
 function S.reserve(id,amount)
     if amount<=0 or amount>S.count(id) then return end
     local parts={}

@@ -48,6 +48,8 @@ As each craft starts, the drive withdraws only the disk ingredients needed for t
 
 With Survival Build Mode and CJS Survival Build Mode Tweaks enabled, open **Build/Buy** anywhere in the save. The selected recipe’s **Available in storage** line shows the combined bank and disk quantity for ingredients supplied by your disks. Placement spends eligible resources from the bank first, then draws the remaining amount across mounted disks. Wire, paint and other supplies measured in uses contribute their remaining uses. Canceling before placement releases the reserved materials.
 
+Open **Resource bank** to see the combined bank and mounted-disk count for each bankable resource, with withdrawals limited to the banked portion.
+
 Leave the drive on the ground with its disks inserted. Its materials stay available after you leave the area or reload the save. Picking up the drive takes all its slots offline. Ejecting one disk takes only that disk offline. For drives placed before this feature was installed, visit their area once to bring them online.
 
 ## Rebuild the Java component
