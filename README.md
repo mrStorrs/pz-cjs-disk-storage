@@ -7,7 +7,7 @@ Enable ZombieBuddy, NeatUI Framework (`NeatUI_Framework`) and CJS Disk Storage (
 ## Use a drive
 
 1. Open the Electrical handcraft recipes. A Disk Drive Terminal takes 6 Scrap Electronics, 2 Electrical Wire and 2 Steel Sheets. Craft at least one storage disk as well.
-2. Drop the drive on the ground. Stay on the same floor within two tiles, then right-click its tile and choose **Open disk drive**.
+2. Drop the drive on the ground. Stay on the same floor within two tiles, then right-click its tile and choose **Open disk drive**. With Viewpoint enabled, you can also aim at the placed drive and activate the **Open disk panel** prompt.
 3. In **Carried inventory** on the left, double-click a disk to insert it. Click an occupied slot or use **Next slot** to choose the destination disk, then double-click an eligible carried item to deposit it. You can also select a row and choose **Deposit / insert**.
 4. To unload your inventory, select a mounted disk and click **Transfer all**. It deposits eligible items from your inventory and carried containers into that disk, regardless of the search, selected row or quantity. If an item is too heavy for the remaining space, it stays where it is and the transfer continues with smaller items. The terminal reports how many items it deposited and how many did not fit.
 5. In **Disk storage** on the right, items with the same type and display name share a row across mounted disks. Search for a slot (such as `Slot 2`) to limit the count and withdrawals to matching items. Enter the quantity you want, then double-click the row or select it and choose **Withdraw**. **Eject** returns the selected disk to your inventory.

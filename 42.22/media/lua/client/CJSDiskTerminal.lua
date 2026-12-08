@@ -549,6 +549,8 @@ function D.open(player,drive)
     local sw,sh=getCore():getScreenWidth(),getCore():getScreenHeight()
     local w,h=sw-32,sh-48
     local p=Panel:new(math.floor((sw-w)/2),math.floor((sh-h)/2),w,h)
+    -- Viewpoint inspects each visible popup through raw Lua table fields.
+    p.Type=Panel.Type
     p.player,p.drive,p.slot=player,drive,1
     p.message="Ctrl-click to toggle rows. Shift-click to select a range."
     p:initialise()
@@ -640,6 +642,16 @@ Events.OnContainerUpdate.Add(refreshCarried)
 Events.OnClothingUpdated.Add(refreshCarried)
 
 Events.OnGameBoot.Add(function()
+    if ViewpointLoot then
+        local use=ViewpointLoot.use
+        ViewpointLoot.use=function(player,item,action)
+            if action=="ContextMenu_CJSDiskOpen" then
+                if not isClient() and item:getFullType()==D.type then return D.open(player,item) end
+                return
+            end
+            return use(player,item,action)
+        end
+    end
     local onFavorite=ISInventoryPaneContextMenu.onFavorite
     ISInventoryPaneContextMenu.onFavorite=function(...)
         refreshCarried()

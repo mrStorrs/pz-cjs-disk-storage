@@ -74,7 +74,22 @@ Events.OnGameBoot.Add(function()
             local function frame()
                 if not ui then
                     local start=getTimestampMs()
-                    ui=D.open(p,drive)
+                    if getActivatedMods():contains("Viewpoint") then
+                        local action=diskProbeViewpointAction(p,drive)
+                        assert(action=="ContextMenu_CJSDiskOpen" and getText(action)=="Open disk panel")
+                        assert(diskProbeViewpointAction(p,instanceItem(D.type))~="ContextMenu_CJSDiskOpen")
+                        local open=D.open
+                        D.open=function(player,item)
+                            ui=open(player,item)
+                            return ui
+                        end
+                        diskProbeViewpointUse(p,drive,action)
+                        D.open=open
+                        assert(ui and ui.drive==drive and diskProbeViewpointPopup(ui))
+                        print("DISKPROBE Viewpoint use opened the aimed drive")
+                    else
+                        ui=D.open(p,drive)
+                    end
                     assert(ui)
                     assert(#ui.slotButtons==8 and ui.slotButtons[1].selected)
                     for i,b in ipairs(ui.slotButtons) do
