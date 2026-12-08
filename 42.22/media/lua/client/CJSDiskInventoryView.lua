@@ -30,7 +30,7 @@ function Row:render()
     local e = self.entry
     if not e then return end
     local w = self.width
-    if self.view.selected == e then self:drawRect(0,0,w,self.height,0.85,0.30,0.30,0.30)
+    if self.view:isMarked(e) then self:drawRect(0,0,w,self.height,0.85,0.30,0.30,0.30)
     elseif self:isMouseOver() then self:drawRect(0,0,w,self.height,0.65,0.22,0.22,0.22) end
     if e.texture then self:drawTextureScaledAspect(e.texture,5,5,27,27,1,1,1,1) end
     local y=math.floor((self.height-self.view.fontHeight)/2)
@@ -38,23 +38,51 @@ function Row:render()
     self:drawTextRight(e.amount,w-8,y,0.82,0.91,0.88,1,UIFont.Small)
 end
 
-function Row:onMouseDown()
-    self.view.selected = self.entry
-    if isShiftKeyDown() then self:transferStack() end
-    return true
+function View:isMarked(entry)
+    local set=self.selection
+    if not set then return self.selected==entry end
+    local i=entry.position
+    if not i then return false end
+    if set.overrides[i]~=nil then return set.overrides[i] end
+    return i>=set.first and i<=set.last
 end
 
-function Row:transferStack()
-    local v=self.view
-    if v.read then v.panel.message="Still counting the stack." return end
-    if v.isCarried then v.panel:deposit(true,self.entry)
-    else v.panel:withdraw(self.entry.count,self.entry) end
+function View:selectRow(entry,shift,ctrl)
+    if self.panel.job then return end
+    if (shift or ctrl) and not entry.position then
+        self.panel.message="Wait for the sorted rows to appear."
+        return
+    end
+    local anchor=self.anchor or entry
+    if shift and anchor.position then
+        self.selection={first=math.min(anchor.position,entry.position),last=math.max(anchor.position,entry.position),overrides={}}
+    elseif ctrl then
+        local marked=self:isMarked(entry)
+        local i=self.selected and self.selected.position
+        self.selection=self.selection or {first=i or 1,last=i or 0,overrides={}}
+        self.selection.overrides[entry.position]=not marked
+    else
+        self.selection=nil
+    end
+    self.selectionVersion=(self.selectionVersion or 0)+1
+    self.anchor=shift and anchor or entry
+    self.selected=entry
+end
+
+function Row:onMouseDown()
+    self.view:selectRow(self.entry,isShiftKeyDown(),isCtrlKeyDown())
+    return true
 end
 
 function Row:onRightMouseUp()
     local v,e=self.view,self.entry
-    v.selected=e
+    if v.panel.job then return true end
+    if not v:isMarked(e) then v:selectRow(e,false,false) end
     local menu=ISContextMenu.get(v.panel.player:getPlayerNum(),getMouseX(),getMouseY())
+    if v.selection then
+        menu:addOption(v.isCarried and "Deposit selected stacks" or "Withdraw selected stacks",v.panel,v.panel.moveSelection,v,v.selectionVersion)
+        return true
+    end
     if v.isCarried then
         local verb=D.capacity[e.kind] and "Insert" or "Deposit"
         menu:addOption(verb.." 1",v.panel,v.panel.deposit,false,e)
@@ -67,8 +95,8 @@ function Row:onRightMouseUp()
 end
 
 function Row:onMouseDoubleClick()
-    if isShiftKeyDown() then return true end
-    self.view.selected=self.entry
+    if isShiftKeyDown() or isCtrlKeyDown() or self.view.panel.job then return true end
+    self.view:selectRow(self.entry,false,false)
     if self.view.isCarried then self.view.panel:deposit() else self.view.panel:withdraw() end
     return true
 end
@@ -155,7 +183,8 @@ local function pop(view)
 end
 
 function View:reload()
-    self.selected=nil
+    self.selectionVersion=(self.selectionVersion or 0)+1
+    self.selected,self.selection,self.anchor=nil,nil,nil
     self.byDisk={}
     self.groups={}
     self.countQueue=self.order=="count" and {} or nil
@@ -209,7 +238,9 @@ function View:step()
             if group then push(self,group) self.countIndex=self.countIndex+1
             else self.countQueue=nil end
         elseif #self.heap>0 then
-            self.results[#self.results+1]=pop(self)
+            local entry=pop(self)
+            entry.position=#self.results+1
+            self.results[entry.position]=entry
         else
             self.pending=false
             break

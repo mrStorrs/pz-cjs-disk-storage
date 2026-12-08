@@ -150,8 +150,65 @@ function Panel:eject()
     self:refresh()
 end
 
+function Panel:moveSelection(view,version)
+    if version and version~=view.selectionVersion then return end
+    if self.job or not self:ready() or not view.selection then return end
+    local rows,set=view.results,view.selection
+    local slot=self.slot
+    local slots=D.slots(self.drive)
+    local target=view.isCarried and slots[slot] and D.disk(slots[slot])
+    if view.isCarried and not target then self.message="Insert a destination disk first." return end
+    local rangeIndex=set.first
+    local iterate,state,override=pairs(set.overrides)
+    local row,memberIndex,moved,total,skipped=nil,1,0,0,0
+    self.job=function()
+        local slots=D.slots(self.drive)
+        if target and D.disk(slots[slot])~=target then return true,"Destination disk removed." end
+        local budget=16
+        local done=false
+        while budget>0 do
+            if not row then
+                local index
+                if rangeIndex<=set.last then
+                    index=rangeIndex
+                    rangeIndex=rangeIndex+1
+                    if set.overrides[index]==false then index=nil end
+                else
+                    local marked
+                    override,marked=iterate(state,override)
+                    if not override then done=true break end
+                    if marked and (override<set.first or override>set.last) then index=override end
+                end
+                row=index and rows[index]
+                memberIndex,moved=1,0
+                budget=budget-1
+            elseif not row.members[memberIndex] then
+                row=nil
+                budget=budget-1
+            elseif view.isCarried then
+                if D.deposit(self.player,target,row.members[memberIndex]) then skipped=skipped+1 else total=total+1 end
+                memberIndex=memberIndex+1
+                budget=budget-1
+            else
+                local member=row.members[memberIndex]
+                if D.disk(slots[member.index])~=member.disk then return true,"Source disk removed." end
+                local wanted=math.min(member.count-moved,budget)
+                local amount=D.withdraw(self.player,member.disk,member.key,wanted)
+                total,moved=total+amount,moved+amount
+                budget=budget-math.max(1,amount)
+                if amount<wanted then skipped=skipped+member.count-moved end
+                if amount<wanted or moved==member.count then memberIndex,moved=memberIndex+1,0 end
+            end
+        end
+        local message=string.format("%d selected items %s.",total,view.isCarried and "deposited" or "withdrawn")
+        if done and skipped>0 then message=message..string.format(" %d skipped.",skipped) end
+        return done,message
+    end
+end
+
 function Panel:withdraw(quantity,source)
     if self.job or not self:ready() then return end
+    if not source and self.right.selection then return self:moveSelection(self.right) end
     local entry = source or self.right.selected
     local n = quantity or tonumber(self.quantity:getInternalText())
     if not entry or not n or n < 1 or n ~= math.floor(n) then return end
@@ -319,6 +376,7 @@ local function addPane(p,x,w,isCarried,existing)
 end
 
 function Panel:deposit(all,entry)
+    if not entry and self.left.selection then return self:moveSelection(self.left) end
     entry=entry or self.left.selected
     if self.job or not self:ready() or not entry then return end
     if all and self.left.read then self.message="Still counting carried items." return end
@@ -492,7 +550,7 @@ function D.open(player,drive)
     local w,h=sw-32,sh-48
     local p=Panel:new(math.floor((sw-w)/2),math.floor((sh-h)/2),w,h)
     p.player,p.drive,p.slot=player,drive,1
-    p.message="Right-click for quantities. Shift-click to transfer a stack."
+    p.message="Ctrl-click to toggle rows. Shift-click to select a range."
     p:initialise()
     p.moveWithMouse=true
     p.backgroundColor={r=0.08,g=0.08,b=0.08,a=0.80}

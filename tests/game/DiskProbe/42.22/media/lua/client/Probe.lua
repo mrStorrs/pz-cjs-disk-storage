@@ -135,10 +135,14 @@ Events.OnGameBoot.Add(function()
                     menu:setVisible(false)
                     assert(cart:getInventory():getItemCountRecurse("Base.Needle")==32)
                     while ui.left.pending do ui.left:step() end
-                    local shift=isShiftKeyDown
-                    isShiftKeyDown=function() return true end
-                    ui.left.itemPool[1]:onMouseDown()
-                    isShiftKeyDown=shift
+                    local function contextAction(row,title)
+                        row:onRightMouseUp()
+                        local ctx=getPlayerContextMenu(0)
+                        local opt=assert(ctx:getOptionFromName(title))
+                        opt.onSelect(opt.target,opt.param1,opt.param2)
+                        ctx:setVisible(false)
+                    end
+                    contextAction(ui.left.itemPool[1],"Deposit all (32)")
                     while ui.job do
                         local done=ui.job()
                         if done then ui.job=nil ui:refresh() end
@@ -149,6 +153,63 @@ Events.OnGameBoot.Add(function()
                     assert(D.hiddenCarried(p,cart) and D.deposit(p,D.disk(slots[1]),cart))
                     p:setPrimaryHandItem(cart)
                     assert(bag:getInventory():contains(favorite))
+                    for _,name in ipairs({"Select A","Select A","Select B","Select C"}) do
+                        local item=assert(inv:AddItem("Base.Nails"))
+                        item:setName(name)
+                    end
+                    local function filtered(view)
+                        view.search:setText("Select ")
+                        view:reload()
+                        while view.pending do view:step() end
+                    end
+                    local function click(view,index,shift,ctrl)
+                        local oldShift,oldCtrl=isShiftKeyDown,isCtrlKeyDown
+                        isShiftKeyDown=function() return shift end
+                        isCtrlKeyDown=function() return ctrl end
+                        view.itemPool[index]:onMouseDown()
+                        isShiftKeyDown,isCtrlKeyDown=oldShift,oldCtrl
+                    end
+                    filtered(ui.left)
+                    assert(#ui.left.results==3)
+                    click(ui.left,1,false,false)
+                    click(ui.left,3,true,false)
+                    click(ui.left,2,false,true)
+                    assert(ui.left:isMarked(ui.left.results[1]) and not ui.left:isMarked(ui.left.results[2]) and ui.left:isMarked(ui.left.results[3]))
+                    ui.left.itemPool[1]:onRightMouseUp()
+                    local ctx=getPlayerContextMenu(0)
+                    local staleAction=assert(ctx:getOptionFromName("Deposit selected stacks"))
+                    ctx:setVisible(false)
+                    click(ui.left,2,false,true)
+                    staleAction.onSelect(staleAction.target,staleAction.param1,staleAction.param2)
+                    assert(not ui.job)
+                    click(ui.left,2,false,true)
+                    local limited=D.disk(slots[1])
+                    local oldCapacity=limited.capacity
+                    limited.capacity=limited.used+math.floor(ui.left.results[1].weight*1000000+0.5)
+                    ui:deposit(false)
+                    while ui.job do ui:prerender() end
+                    assert(ui.message:find("1 selected items deposited. 2 skipped.",1,true))
+                    limited.capacity=oldCapacity
+                    filtered(ui.left)
+                    click(ui.left,1,false,false)
+                    click(ui.left,3,false,true)
+                    ui:deposit(false)
+                    while ui.job do ui:prerender() end
+                    filtered(ui.right)
+                    assert(#ui.right.results==2 and ui.right.results[1].count==2)
+                    click(ui.right,1,false,true)
+                    click(ui.right,2,false,true)
+                    ui.right.itemPool[2]:onRightMouseUp()
+                    local selectedMenu=getPlayerContextMenu(0)
+                    local selectedAction=assert(selectedMenu:getOptionFromName("Withdraw selected stacks"))
+                    selectedAction.onSelect(selectedAction.target,selectedAction.param1,selectedAction.param2)
+                    selectedMenu:setVisible(false)
+                    while ui.job do ui:prerender() end
+                    filtered(ui.left)
+                    assert(#ui.left.results==3 and ui.left.results[1].count==2)
+                    filtered(ui.right)
+                    assert(#ui.right.results==0)
+                    print("DISKPROBE multi-select transferred complete stacks in both directions")
                     local transferAll
                     for _,child in pairs(ui:getChildren()) do
                         if child.title=="Transfer all" then transferAll=child break end
@@ -285,7 +346,7 @@ Events.OnGameBoot.Add(function()
                     assert(source.size==0 and D.disk(slots[1]).rows[bulkKey].count==2)
                     L.remove(D.disk(slots[1]),bulkKey,2)
                     for key,count in pairs(original) do assert(L.move(D.disk(slots[1]),source,key,count)==count) end
-                    ui.right.itemPool[1]:transferStack()
+                    contextAction(ui.right.itemPool[1],"Withdraw all (4)")
                     while ui.job do ui:prerender() end
                     local markers={}
                     for i=1,4 do
