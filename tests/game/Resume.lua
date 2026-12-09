@@ -41,7 +41,7 @@ Events.OnGameStart.Add(function()
     assert(p:getInventory():getItemCountRecurse("DiskProbe.Contact")==16)
     assert(not D.eject(p,drive,1))
     local inv=p:getInventory()
-    local stages={{256,1024,"Emerald",4},{1024,4096,"Diamond",6},{4096,16384,"Amethyst",8}}
+    local stages={{256,1024,"Diamond",4},{1024,4096,"Emerald",6},{4096,16384,"Amethyst",8}}
     local index,started,before=1,false,0
     local window,readyTick
     local tick=0

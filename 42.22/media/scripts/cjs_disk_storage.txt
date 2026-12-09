@@ -91,7 +91,7 @@ module CJSDigital
         inputs
         {
             item 4 [CJSDigital.Disk256],
-            item 1 [Base.Emerald],
+            item 1 [Base.Diamond],
         }
         outputs
         {
@@ -125,7 +125,7 @@ module CJSDigital
         inputs
         {
             item 4 [CJSDigital.Disk1024],
-            item 1 [Base.Diamond],
+            item 1 [Base.Emerald],
         }
         outputs
         {

@@ -133,7 +133,7 @@ for i,tier in enumerate(tiers+[0]):
         if tier == 256:
             inputs=["item 4 [Base.ElectronicsScrap]", "item 2 [Base.ElectricWire]"]
         else:
-            gem = {1024:"Emerald", 4096:"Diamond", 16384:"Amethyst"}[tier]
+            gem = {1024:"Diamond", 4096:"Emerald", 16384:"Amethyst"}[tier]
             inputs=[f"item 4 [CJSDigital.Disk{tier//4}]", f"item 1 [Base.{gem}]"]
             skill_line += "\n        OnTest = CJSDiskRecipes.canConsume,"
     scripts.append(f"""

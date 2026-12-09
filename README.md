@@ -32,8 +32,8 @@ Each recipe makes one disk. Capacity is measured in unequipped Zomboid weight.
 | Disk | Electrical level | Ingredients |
 | --- | ---: | --- |
 | 256 | 2 | 4 Scrap Electronics and 2 Electrical Wire |
-| 1K | 4 | 4 empty 256 disks and 1 Emerald |
-| 4K | 6 | 4 empty 1K disks and 1 Diamond |
+| 1K | 4 | 4 empty 256 disks and 1 Diamond |
+| 4K | 6 | 4 empty 1K disks and 1 Emerald |
 | 16K | 8 | 4 empty 4K disks and 1 Amethyst |
 
 Upgrade recipes take loose gems. To reuse a disk containing items, move its contents elsewhere in the terminal and eject it empty. If a disk was last ejected in an earlier version, insert and eject it again after emptying it. Eight 16K disks hold 131,072 weight units. Disks from retired tiers can still be opened in the drive.
