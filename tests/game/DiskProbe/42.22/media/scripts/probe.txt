@@ -6,6 +6,19 @@ module DiskProbe
         Weight = 0.001,
         Icon = Nails,
     }
+    craftRecipe CartTorch
+    {
+        category = Electrical,
+        Tags = InHandCraft,
+        inputs
+        {
+            item 7 [Base.BlowTorch],
+        }
+        outputs
+        {
+            item 1 Base.Nails,
+        }
+    }
     craftRecipe BulkScrap
     {
         category = Electrical,

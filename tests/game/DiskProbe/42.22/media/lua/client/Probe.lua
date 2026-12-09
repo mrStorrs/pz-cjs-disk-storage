@@ -1,3 +1,30 @@
+local loadingLabel
+local function addCartCraftSupplies(inv)
+    local supplyCart=assert(inv:AddItem("SaucedCarts.ShoppingCart"))
+    for n=1,2 do supplyCart:getInventory():AddItem("Base.ElectricWire") end
+    supplyCart:getInventory():AddItem("Base.BlowTorch"):setUsedDelta(1)
+end
+
+local function checkIndexingIndicator(window)
+    for _,child in pairs(window:getChildren()) do
+        if child.name=="Indexing crafting recipes..." then loadingLabel=child end
+    end
+    assert(loadingLabel and loadingLabel:isVisible(),"missing indexing indicator")
+end
+
+local function checkCraftRefresh(window,craftLogic,recipe)
+    assert(not loadingLabel:isVisible(),"loading indicator stayed visible")
+    craftLogic:setRecipe(getScriptManager():getCraftRecipe("DiskProbe.CartTorch"))
+    assert(craftLogic:canPerformCurrentRecipe(),"missing fueled cart torch")
+    craftLogic:setRecipe(recipe)
+    local panel=window.HandCraftPanel or window.handCraftPanel
+    if panel.needUpdate then
+        panel.lastPlayerMovingState=true
+        panel:update()
+        assert(craftLogic:canCharacterPerformRecipe(recipe),"movement refresh lost crafting supplies")
+    end
+end
+
 local function testBagSelector(ui,p,inv,cart,bag,nail)
     local function chooseBag(label)
         ui.bagButton.onclick(ui,ui.bagButton)
@@ -496,10 +523,11 @@ Events.OnGameBoot.Add(function()
                     end
                     assert(originalScrap==4)
                     getGameTime():setTimeOfDay(0)
-                    for n=1,2 do inv:AddItem("Base.ElectricWire") end
+                    addCartCraftSupplies(inv)
                     assert(D.hidden("Base.CarKey") and D.hidden("Base.KeyRing") and D.hidden("TransmogDE.Hide_Everything"))
                     assert(not D.hidden("Base.ElectronicsScrap"))
                     local window=assert(D.openCrafting(p,drive))
+                    checkIndexingIndicator(window)
                     craftLogic=(window.HandCraftPanel or window.handCraftPanel).logic
                     craftLogic:setRecipe(recipe)
                     assert(craftLogic:getIsoObject()==drive:getWorldItem())
@@ -511,6 +539,7 @@ Events.OnGameBoot.Add(function()
                     if not craftLogic:canCharacterPerformRecipe(recipe) then return end
                     assert(inv:getItemCountRecurse("Base.ElectronicsScrap")==0,"browsing withdrew disk items")
                     local window=ISEntityUI.GetWindowInstance(0,"HandcraftWindow")
+                    checkCraftRefresh(window,craftLogic,recipe)
                     local quantity=surfaceCount and 10 or 1
                     if window.HandCraftPanel then
                         local controls=window.HandCraftPanel.craftActionPanel

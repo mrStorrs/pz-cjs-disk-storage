@@ -45,9 +45,22 @@ local function current(s)
     return session==s and D.near(s.player,s.drive)
 end
 
+local function addCarts(s,list)
+    if not s.carts then return end
+    for i=0,s.carts:size()-1 do
+        local cart=s.carts:get(i)
+        if D.ownsBag(s.player,cart) and not list:contains(cart:getInventory()) then
+            list:add(cart:getInventory())
+        end
+    end
+    local held=SaucedCarts.getHeldCart(s.player)
+    if held and not list:contains(held:getInventory()) then list:add(held:getInventory()) end
+end
+
 local function accessible(s)
     local list=ISInventoryPaneContextMenu.getContainers(s.player)
     if not list:contains(s.player:getInventory()) then list:add(s.player:getInventory()) end
+    addCarts(s,list)
     return list
 end
 
@@ -127,6 +140,7 @@ local function bind(panel,name,s)
     local containers,surface
     local function readContainers(player)
         local list=containers(player)
+        if player==s.player then addCarts(s,list) end
         if player==s.player and s.preview and not list:contains(s.preview) then list:add(s.preview) end
         return list
     end
@@ -246,6 +260,7 @@ local function stop()
     if not s then return end
     session=nil
     for name,original in pairs(s.originals) do s.panel[name]=original end
+    s.window:removeChild(s.loading)
     s.window.close=s.close
     if s.light then getCell():removeLamppost(s.light) end
     Events.OnTick.Remove(s.tick)
@@ -260,16 +275,32 @@ function D.openCrafting(player,drive)
     if not window then return end
     local panel=window.HandCraftPanel or window.handCraftPanel
     local s={player=player,drive=drive,world=world,panel=panel,refs={},originals={},window=window,close=window.close}
+    if SaucedCarts and SaucedCarts.getHeldCart then
+        s.carts=player:getInventory():getAllEvalRecurse(function(item)
+            return instanceof(item,"InventoryContainer") and SaucedCarts.isRegistered(item:getFullType())
+        end)
+    end
+    local label=ISLabel:new(12,window.height-32,28,demand and "Loading disk ingredients..." or "Indexing crafting recipes...",1,1,1,1,UIFont.Small,true)
+    label:initialise()
+    label:setAnchorTop(false)
+    label:setAnchorBottom(true)
+    label.prerender=function(self)
+        self:drawRect(-4,0,self.width+8,self.height,0.95,0.1,0.1,0.1)
+        ISLabel.prerender(self)
+    end
+    window:addChild(label)
+    s.loading=label
     session=s
     local sq=world:getSquare()
     s.light=getCell():addLamppost(sq:getX(),sq:getY(),sq:getZ(),1,0.95,0.86,6)
     if panel.updateIsoObject then
         s.originals.updateIsoObject=panel.updateIsoObject
         panel.updateIsoObject=function(self) self.logic:setIsoObject(world) end
-    else
-        bind(panel,"update",s)
     end
+    -- Neat also replaces its container list directly when the player stops moving.
+    bind(panel,"update",s)
     bind(panel,"updateContainers",s)
+    panel:updateContainers(true)
     local originalClose=window.close
     window.close=function(self,...)
         if session==s then stop() end
@@ -282,13 +313,14 @@ function D.openCrafting(player,drive)
         if s.revision~=L.revision then
             s.revision=L.revision
             s.changed=true
+            label:setVisible(true)
             build=nil
         end
         if prepare then
-            if prepare() then prepare=nil end
+            if prepare() then prepare=nil label:setName("Loading disk ingredients...") end
         elseif not panel.logic:isCraftActionInProgress() then
             if not s.preview or s.changed then build=build or rebuild(s) end
-            if build and build() then build=nil s.changed=false end
+            if build and build() then build=nil s.changed=false label:setVisible(false) end
         end
     end
     Events.OnTick.Add(s.tick)
