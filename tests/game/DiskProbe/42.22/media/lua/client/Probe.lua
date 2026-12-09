@@ -1,8 +1,24 @@
-local loadingLabel
+local loadingLabel,loadStart,loadDisk,cartTorch
+local torchQueued
+local function startPreviewBenchmark(disk)
+    loadDisk=disk
+    for i=1,20000 do CJSDiskLedger.add(disk,"preview"..i,{kind="DiskProbe.Contact",weight=0},1) end
+    for i=1,128 do
+        local screws=instanceItem("Base.Screws")
+        screws:setName("Test screws "..i)
+        CJSDiskLedger.add(disk,cjsDiskEncode(screws,false),{name=screws:getName(),kind=screws:getFullType(),weight=0},1)
+    end
+    loadStart=getTimestampMs()
+end
 local function addCartCraftSupplies(inv)
     local supplyCart=assert(inv:AddItem("SaucedCarts.ShoppingCart"))
     for n=1,2 do supplyCart:getInventory():AddItem("Base.ElectricWire") end
-    supplyCart:getInventory():AddItem("Base.BlowTorch"):setUsedDelta(1)
+    cartTorch=supplyCart:getInventory():AddItem("Base.BlowTorch")
+    cartTorch:setUseDelta(0.01)
+    cartTorch:setCurrentUses(87)
+    cartTorch:setFavorite(true)
+    local input=getScriptManager():getCraftRecipe("DiskProbe.CartTorch"):getInputs():get(0)
+    assert(not input:passesFavoriteTest(cartTorch),"torch protection missing outside drive")
 end
 
 local function checkIndexingIndicator(window)
@@ -13,8 +29,14 @@ local function checkIndexingIndicator(window)
 end
 
 local function checkCraftRefresh(window,craftLogic,recipe)
+    if loadStart then
+        print("DISKPROBE 20000-row craft open to ready ms="..(getTimestampMs()-loadStart))
+        loadStart=nil
+    end
     assert(not loadingLabel:isVisible(),"loading indicator stayed visible")
     craftLogic:setRecipe(getScriptManager():getCraftRecipe("DiskProbe.CartTorch"))
+    assert(cartTorch:isFavorite() and cartTorch:getCurrentUses()==87)
+    assert(craftLogic:getInputCount(craftLogic:getRecipe():getInputs():get(0))>=7,"missing favorite torch fuel")
     assert(craftLogic:canPerformCurrentRecipe(),"missing fueled cart torch")
     craftLogic:setRecipe(recipe)
     local panel=window.HandCraftPanel or window.handCraftPanel
@@ -23,6 +45,25 @@ local function checkCraftRefresh(window,craftLogic,recipe)
         panel:update()
         assert(craftLogic:canCharacterPerformRecipe(recipe),"movement refresh lost crafting supplies")
     end
+end
+
+local function finishTorchCraft(p,window)
+    local logic=(window.HandCraftPanel or window.handCraftPanel).logic
+    local recipe=getScriptManager():getCraftRecipe("DiskProbe.CartTorch")
+    if not torchQueued then
+        local destroy=getScriptManager():getCraftRecipe("DiskProbe.DestroyTorch"):getInputs():get(0)
+        assert(not destroy:passesFavoriteTest(cartTorch),"whole torch lost favorite protection")
+        logic:setRecipe(recipe)
+        assert(#ISEntityUI.HandcraftStartMultiple(p,logic,false,1,true)==1)
+        torchQueued=true
+        return false
+    end
+    if #ISTimedActionQueue.getTimedActionQueue(p).queue>0 then return false end
+    assert(cartTorch:getCurrentUses()==80 and cartTorch:isFavorite() and cartTorch:getContainer())
+    window:close()
+    assert(not recipe:getInputs():get(0):passesFavoriteTest(cartTorch))
+    print("DISKPROBE cart torch spent seven uses, kept its star and regained vanilla protection")
+    return true
 end
 
 local function testBagSelector(ui,p,inv,cart,bag,nail)
@@ -526,6 +567,7 @@ Events.OnGameBoot.Add(function()
                     addCartCraftSupplies(inv)
                     assert(D.hidden("Base.CarKey") and D.hidden("Base.KeyRing") and D.hidden("TransmogDE.Hide_Everything"))
                     assert(not D.hidden("Base.ElectronicsScrap"))
+                    startPreviewBenchmark(testDisk)
                     local window=assert(D.openCrafting(p,drive))
                     checkIndexingIndicator(window)
                     craftLogic=(window.HandCraftPanel or window.handCraftPanel).logic
@@ -585,8 +627,9 @@ Events.OnGameBoot.Add(function()
                     for key,row in pairs(scrapDisk.rows) do
                         assert(row.kind~="Base.ElectronicsScrap" or key==scrapKey)
                     end
+                    if not finishTorchCraft(p,ISEntityUI.GetWindowInstance(0,"HandcraftWindow")) then return end
+                    for i=1,20000 do L.remove(loadDisk,"preview"..i,1) end
                     print("DISKPROBE ten surface crafts completed at midnight with four unselected scrap preserved")
-                    ISEntityUI.GetWindowInstance(0,"HandcraftWindow"):close()
                     assert(not D.eject(p,drive,1))
                     local carried=inv:getFirstTypeRecurse("CJSDigital.Disk16384")
                     assert(carried and not instanceof(carried,"InventoryContainer"))

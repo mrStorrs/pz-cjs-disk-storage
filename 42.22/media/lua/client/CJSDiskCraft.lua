@@ -12,7 +12,9 @@ local function catalogue()
     local rules={}
     local inputs,types,amount,input,recipe
     return function()
-        for work=1,256 do
+        local deadline=getTimestampMs()+2
+        for work=1,8192 do
+            if work%32==0 and getTimestampMs()>=deadline then return end
             if types and k<types:size() then
                 local kind=types:get(k):getFullName()
                 k=k+1
@@ -76,10 +78,14 @@ local function rebuild(s)
     local slot,index=1,1
     local published=ItemContainer.new()
     local refs,coverage={},{}
+    local stock,single,complete={},{},{}
+    local counting=true
     local key,row,disk,id,pending,ruleIndex,applicable,remaining,added
     return function()
         local slots=D.slots(s.drive)
-        for work=1,64 do
+        local deadline=getTimestampMs()+2
+        for work=1,8192 do
+            if work%8==0 and getTimestampMs()>=deadline then return end
             if ruleIndex then
                 local rule=filters[row.kind][ruleIndex]
                 if rule then
@@ -110,20 +116,43 @@ local function rebuild(s)
             elseif applicable and #applicable>0 then
                 local rule=table.remove(applicable)
                 coverage[rule]=(coverage[rule] or 0)+added
+                if coverage[rule]>=demand[row.kind] then
+                    complete[row.kind]=(complete[row.kind] or 0)+1
+                end
             elseif slots[slot] then
-                id=slots[slot]
-                disk=D.disk(id)
+                if id~=slots[slot] then
+                    id=slots[slot]
+                    disk=D.disk(id)
+                end
                 key=disk and disk.keys[index]
                 if key then
                     row=disk.rows[key]
                     index=index+1
-                    if filters[row.kind] and not D.hidden(row.kind) then
+                    if counting then
+                        if demand[row.kind] then
+                            local available=L.available(row)
+                            if available>0 then
+                                single[row.kind]=stock[row.kind]==nil
+                                stock[row.kind]=(stock[row.kind] or 0)+available
+                            end
+                        end
+                    elseif filters[row.kind] and complete[row.kind]~=#filters[row.kind] and L.available(row)>0 and not D.hidden(row.kind) then
                         local ok,item=pcall(cjsDiskDecode,key)
                         if ok and item then
-                            pending,ruleIndex,applicable,remaining,added=item,1,{},0,0
+                            pending,added=item,0
+                            -- Native crafting tests these candidates. Compare variants only when the preview must omit some.
+                            if single[row.kind] or stock[row.kind]<=demand[row.kind] then
+                                remaining=math.min(L.available(row),demand[row.kind])
+                                applicable=nil
+                            else
+                                ruleIndex,applicable,remaining=1,{},0
+                            end
                         end
                     end
                 else slot,index=slot+1,1 end
+            elseif counting then
+                counting=false
+                slot,index,id=1,1,nil
             else
                 s.preview,s.refs=published,refs
                 refresh(s)
@@ -259,12 +288,15 @@ local function stop()
     local s=session
     if not s then return end
     session=nil
+    cjsDiskTorchPlayer(nil)
     for name,original in pairs(s.originals) do s.panel[name]=original end
     s.window:removeChild(s.loading)
     s.window.close=s.close
     if s.light then getCell():removeLamppost(s.light) end
     Events.OnTick.Remove(s.tick)
 end
+
+Events.OnGameStart.Add(function() cjsDiskTorchPlayer(nil) end)
 
 function D.openCrafting(player,drive)
     if not D.near(player,drive) then return end
@@ -291,6 +323,7 @@ function D.openCrafting(player,drive)
     window:addChild(label)
     s.loading=label
     session=s
+    cjsDiskTorchPlayer(player)
     local sq=world:getSquare()
     s.light=getCell():addLamppost(sq:getX(),sq:getY(),sq:getZ(),1,0.95,0.86,6)
     if panel.updateIsoObject then

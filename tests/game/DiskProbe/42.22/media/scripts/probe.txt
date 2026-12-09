@@ -16,7 +16,19 @@ module DiskProbe
         }
         outputs
         {
-            item 1 Base.Nails,
+            item 1 Base.Screws,
+        }
+    }
+    craftRecipe DestroyTorch
+    {
+        Tags = InHandCraft,
+        inputs
+        {
+            item 1 [Base.BlowTorch] mode:destroy,
+        }
+        outputs
+        {
+            item 1 Base.Screws,
         }
     }
     craftRecipe BulkScrap
