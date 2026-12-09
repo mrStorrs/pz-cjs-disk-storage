@@ -13,3 +13,10 @@ The drive crafting preview benchmark used two isolated game launches with the sa
 | --- | ---: | ---: | ---: | ---: |
 | Fixed work per tick (5f6a7d9) | 23.34 s | 438 | 2 ms | 19 ms |
 | Time-budgeted scan | 6.50 s | 119 | 3 ms | 25 ms |
+
+With the same fixture, the two-open test measures wall time from opening the drive's crafting window until a disk-backed recipe becomes craftable. It closes and immediately reopens the unchanged drive before starting a craft.
+
+| Implementation | First open | Second open |
+| --- | ---: | ---: |
+| Before (a3b52cc) | 4,207 ms | 1,309 ms |
+| Cached disk scan and 16 ms opening budget | 929 ms | 63 ms |

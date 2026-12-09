@@ -2,6 +2,8 @@ require "CJSDiskDrive"
 local D,L=CJSDiskDrive,CJSDiskLedger
 local session
 local demand,filters
+local lastScan
+local openingBudgetMs=16
 local query="InHandCraft;AnySurfaceCraft"
 
 -- Bound the native recipe preview by one recipe's demand per ingredient type.
@@ -12,8 +14,8 @@ local function catalogue()
     local rules={}
     local inputs,types,amount,input,recipe
     return function()
-        local deadline=getTimestampMs()+2
-        for work=1,8192 do
+        local deadline=getTimestampMs()+openingBudgetMs
+        for work=1,65536 do
             if work%32==0 and getTimestampMs()>=deadline then return end
             if types and k<types:size() then
                 local kind=types:get(k):getFullName()
@@ -78,13 +80,18 @@ local function rebuild(s)
     local slot,index=1,1
     local published=ItemContainer.new()
     local refs,coverage={},{}
-    local stock,single,complete={},{},{}
-    local counting=true
-    local key,row,disk,id,pending,ruleIndex,applicable,remaining,added
+    local slots=D.slots(s.drive)
+    local scan=lastScan
+    local counting=not scan or scan.slots~=slots or scan.revision~=L.revision
+    if counting then
+        scan={slots=slots,revision=L.revision,stock={},single={},keys={}}
+        lastScan=nil
+    end
+    local stock,single,complete=scan.stock,scan.single,{}
+    local keys,key,row,disk,id,pending,ruleIndex,applicable,remaining,added
     return function()
-        local slots=D.slots(s.drive)
-        local deadline=getTimestampMs()+2
-        for work=1,8192 do
+        local deadline=getTimestampMs()+(s.preview and 2 or openingBudgetMs)
+        for work=1,65536 do
             if work%8==0 and getTimestampMs()>=deadline then return end
             if ruleIndex then
                 local rule=filters[row.kind][ruleIndex]
@@ -123,8 +130,14 @@ local function rebuild(s)
                 if id~=slots[slot] then
                     id=slots[slot]
                     disk=D.disk(id)
+                    if counting then
+                        scan.keys[slot]={}
+                        keys=disk and disk.keys
+                    else
+                        keys=scan.keys[slot]
+                    end
                 end
-                key=disk and disk.keys[index]
+                key=keys and keys[index]
                 if key then
                     row=disk.rows[key]
                     index=index+1
@@ -132,6 +145,8 @@ local function rebuild(s)
                         if demand[row.kind] then
                             local available=L.available(row)
                             if available>0 then
+                                local candidates=scan.keys[slot]
+                                candidates[#candidates+1]=key
                                 single[row.kind]=stock[row.kind]==nil
                                 stock[row.kind]=(stock[row.kind] or 0)+available
                             end
@@ -151,6 +166,8 @@ local function rebuild(s)
                     end
                 else slot,index=slot+1,1 end
             elseif counting then
+                -- Cache only ledger keys and counts. Recipe predicates and item instances are fresh on every open.
+                lastScan=scan
                 counting=false
                 slot,index,id=1,1,nil
             else
@@ -296,7 +313,10 @@ local function stop()
     Events.OnTick.Remove(s.tick)
 end
 
-Events.OnGameStart.Add(function() cjsDiskTorchPlayer(nil) end)
+Events.OnGameStart.Add(function()
+    lastScan=nil
+    cjsDiskTorchPlayer(nil)
+end)
 
 function D.openCrafting(player,drive)
     if not D.near(player,drive) then return end

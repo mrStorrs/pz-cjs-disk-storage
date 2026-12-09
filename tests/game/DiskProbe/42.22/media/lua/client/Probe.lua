@@ -1,4 +1,5 @@
 local loadingLabel,loadStart,loadDisk,cartTorch
+local reopenStarted
 local torchQueued
 local function startPreviewBenchmark(disk)
     loadDisk=disk
@@ -21,18 +22,15 @@ local function addCartCraftSupplies(inv)
     assert(not input:passesFavoriteTest(cartTorch),"torch protection missing outside drive")
 end
 
-local function checkIndexingIndicator(window)
+local function checkLoadingIndicator(window,name)
+    loadingLabel=nil
     for _,child in pairs(window:getChildren()) do
-        if child.name=="Indexing crafting recipes..." then loadingLabel=child end
+        if child.name==name then loadingLabel=child end
     end
     assert(loadingLabel and loadingLabel:isVisible(),"missing indexing indicator")
 end
 
 local function checkCraftRefresh(window,craftLogic,recipe)
-    if loadStart then
-        print("DISKPROBE 20000-row craft open to ready ms="..(getTimestampMs()-loadStart))
-        loadStart=nil
-    end
     assert(not loadingLabel:isVisible(),"loading indicator stayed visible")
     craftLogic:setRecipe(getScriptManager():getCraftRecipe("DiskProbe.CartTorch"))
     assert(cartTorch:isFavorite() and cartTorch:getCurrentUses()==87)
@@ -569,7 +567,7 @@ Events.OnGameBoot.Add(function()
                     assert(not D.hidden("Base.ElectronicsScrap"))
                     startPreviewBenchmark(testDisk)
                     local window=assert(D.openCrafting(p,drive))
-                    checkIndexingIndicator(window)
+                    checkLoadingIndicator(window,"Indexing crafting recipes...")
                     craftLogic=(window.HandCraftPanel or window.handCraftPanel).logic
                     craftLogic:setRecipe(recipe)
                     assert(craftLogic:getIsoObject()==drive:getWorldItem())
@@ -581,6 +579,21 @@ Events.OnGameBoot.Add(function()
                     if not craftLogic:canCharacterPerformRecipe(recipe) then return end
                     assert(inv:getItemCountRecurse("Base.ElectronicsScrap")==0,"browsing withdrew disk items")
                     local window=ISEntityUI.GetWindowInstance(0,"HandcraftWindow")
+                    if loadStart then
+                        print("DISKPROBE first drive open ms="..(getTimestampMs()-loadStart))
+                        loadStart=nil
+                        window:close()
+                        reopenStarted=getTimestampMs()
+                        window=assert(D.openCrafting(p,drive))
+                        checkLoadingIndicator(window,"Loading disk ingredients...")
+                        craftLogic=(window.HandCraftPanel or window.handCraftPanel).logic
+                        craftLogic:setRecipe(recipe)
+                        return
+                    end
+                    if reopenStarted then
+                        print("DISKPROBE second drive open ms="..(getTimestampMs()-reopenStarted))
+                        reopenStarted=nil
+                    end
                     checkCraftRefresh(window,craftLogic,recipe)
                     local quantity=surfaceCount and 10 or 1
                     if window.HandCraftPanel then
